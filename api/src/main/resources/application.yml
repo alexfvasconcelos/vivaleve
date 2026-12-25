@@ -1,0 +1,88 @@
+server:
+  port: ${SERVER_PORT:8091}
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:30m}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+
+spring:
+  application:
+    name: vivaleve-api
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  datasource:
+    url: ${DB_URL:jdbc:mariadb://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:vivaleve_dev}?useUnicode=true&characterEncoding=utf8mb4&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&serverTimezone=UTC}
+    username: ${DB_USERNAME:${DB_USER:vivaleve_app}}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.mariadb.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    locations: classpath:db/migration
+  session:
+    jdbc:
+      initialize-schema: never
+      table-name: SPRING_SESSION
+      cleanup-cron: "0 * * * * *"
+  jackson:
+    time-zone: UTC
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+vivaleve:
+  asaas:
+    url: ${ASAAS_API_URL:https://api-sandbox.asaas.com/v3}
+    chave: ${ASAAS_API_KEY:}
+    webhook-token: ${ASAAS_WEBHOOK_TOKEN:}
+    simulado: ${VIVALEVE_PAGAMENTO_SIMULADO:false}
+  checkout:
+    cookie: ${COOKIE_CHECKOUT:__Host-VivaCheckout}
+    exibir-link-ativacao: ${VIVALEVE_EXIBIR_LINK_ATIVACAO:false}
+  quiz:
+    cookie: ${COOKIE_QUIZ:__Host-VivaQuiz}
+    retencao-dias: ${VIVALEVE_QUIZ_RETENCAO_DIAS:7}
+  seguranca:
+    exigir-2fa-painel: ${VIVALEVE_EXIGIR_2FA_PAINEL:true}
+  sessao:
+    secure: ${SECURE_COOKIE:true}
+    same-site: ${COOKIE_SAME_SITE:Lax}
+    cookie-app: ${COOKIE_APP:__Host-VivaApp}
+    cookie-painel: ${COOKIE_PAINEL:__Host-VivaPainel}
+    max-age-seconds: 1800
+  bootstrap:
+    token-hash: ${VIVALEVE_BOOTSTRAP_TOKEN_HASH:}
+  crypto:
+    key: ${VIVALEVE_CRYPTO_KEY:}
+    key-version: ${VIVALEVE_CRYPTO_KEY_VERSION:v1}
+  argon2:
+    memory-kib: 65536
+    iterations: 3
+    parallelism: 1
+  outbox:
+    habilitado: ${VIVALEVE_OUTBOX_ENABLED:false}
+    intervalo-ms: 30000
+  origem:
+    app: ${APP_ORIGIN:http://localhost:5173}
+    painel: ${PAINEL_ORIGIN:http://localhost:5174}

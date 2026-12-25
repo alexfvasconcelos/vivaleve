@@ -1,0 +1,48 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap');
+@import "tailwindcss";
+
+/* Paleta Vivaleve (referência: img/). Uso:
+   - primaria: só botões de ação principal, sempre com text-texto (branco sobre verde = 1,4:1, proibido);
+   - destaque: progresso, metas e plano recomendado;
+   - laranja/amarelo nunca como cor de texto sobre fundo claro;
+   - texto-2 para descrições (7,7:1); texto-3 só para rótulos grandes ou elementos inativos. */
+@theme {
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+
+  --color-primaria: #C3E66E;
+  --color-primaria-suave: #DFF9A2;
+  --color-secundaria: #FFCB65;
+  --color-secundaria-suave: #FFE6B5;
+  --color-destaque: #FFA157;
+  --color-destaque-suave: #FFE1C9;
+  --color-fundo: #F9F4F1;
+  --color-superficie: #FFFFFF;
+  --color-superficie-alt: #EEEEF0;
+  --color-trilha: #F6F6F8;
+  --color-texto: #252831;
+  --color-texto-2: #50535A;
+  --color-texto-3: #888B90;
+
+  --radius-cartao: 20px;
+  --radius-botao: 12px;
+  --radius-etiqueta: 8px;
+}
+
+/* Tamanho base menor (Poppins é larga): 14 px no celular, 15 px a partir de tablet.
+   Todo o layout usa rem, então textos, espaçamentos e botões acompanham. */
+html {
+  font-size: 14px;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 15px;
+  }
+}
+
+body {
+  background-color: var(--color-fundo);
+  color: var(--color-texto);
+  -webkit-tap-highlight-color: transparent;
+}

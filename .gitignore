@@ -1,0 +1,19 @@
+.env
+.env.*
+!.env.example
+**/target/
+**/node_modules/
+**/dist/
+**/.vite/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Certificados TLS locais de desenvolvimento
+.certs/
+
+# Imagens de referência de terceiros (kits de layout); não versionar
+/img/

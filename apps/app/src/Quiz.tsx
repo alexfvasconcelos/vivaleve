@@ -1,0 +1,458 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { ApiError, requisitar } from './api';
+import Oferta from './Oferta';
+
+interface Opcao {
+  codigo: string;
+  texto: string;
+  exclusiva: boolean;
+}
+
+interface Pergunta {
+  codigo: string;
+  bloco: string;
+  texto: string;
+  ajuda: string | null;
+  tipo: 'unica' | 'multipla' | 'escala' | 'numero' | 'data';
+  obrigatoria: boolean;
+  dadoSaude: boolean;
+  minimo: number | null;
+  maximo: number | null;
+  unidade: string | null;
+  opcoes: Opcao[];
+}
+
+interface Estrutura {
+  perguntas: Pergunta[];
+}
+
+interface EstadoQuiz {
+  estado: string;
+  proxima: string;
+  respostas: Record<string, unknown>;
+  imc?: number;
+  leadRegistrado?: boolean;
+}
+
+interface ConsentimentoTexto {
+  titulo: string;
+  conteudo: string;
+}
+
+const botao = 'w-full rounded-botao bg-primaria px-4 py-3 font-medium text-texto transition disabled:cursor-not-allowed disabled:bg-superficie-alt disabled:text-texto-3';
+const cartao = 'w-full rounded-botao border px-4 py-3 text-left transition';
+
+// Quiz público (06 §9): sem login; o backend decide a próxima etapa e valida cada resposta.
+export default function Quiz() {
+  const [estrutura, setEstrutura] = useState<Estrutura | null>(null);
+  const [estado, setEstado] = useState<EstadoQuiz | null>(null);
+  const [menor, setMenor] = useState(false);
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setEstrutura(await requisitar<Estrutura>('/app/quiz/atual'));
+        try {
+          setEstado(await requisitar<EstadoQuiz>('/app/quiz/sessoes/atual'));
+        } catch (ex) {
+          if (ex instanceof ApiError && ex.status === 404) {
+            setEstado(await requisitar<EstadoQuiz>('/app/quiz/sessoes', 'POST'));
+          } else {
+            throw ex;
+          }
+        }
+      } catch (ex) {
+        setErro(ex instanceof ApiError ? ex.message : 'Nao foi possivel carregar o quiz');
+      }
+    })();
+  }, []);
+
+  async function enviar<T>(acao: () => Promise<T>) {
+    setErro('');
+    try {
+      return await acao();
+    } catch (ex) {
+      setErro(ex instanceof ApiError ? ex.message : 'Falha ao enviar');
+      return undefined;
+    }
+  }
+
+  async function responder(codigo: string, valor: unknown) {
+    const r = await enviar(() =>
+      requisitar<EstadoQuiz>(`/app/quiz/sessoes/atual/respostas/${codigo}`, 'PUT', { valor })
+    );
+    if (r?.estado === 'encerrado_menor_idade') {
+      setMenor(true);
+    } else if (r) {
+      setEstado(r);
+    }
+  }
+
+  async function recomecar() {
+    setMenor(false);
+    const r = await enviar(() => requisitar<EstadoQuiz>('/app/quiz/sessoes', 'POST'));
+    if (r) setEstado(r);
+  }
+
+  const perguntas = estrutura?.perguntas ?? [];
+  const atual = perguntas.find((p) => p.codigo === estado?.proxima);
+  const indice = atual ? perguntas.indexOf(atual) : perguntas.length;
+  const progresso = perguntas.length ? Math.round((indice / perguntas.length) * 100) : 0;
+
+  return (
+    <main className="min-h-screen bg-fundo px-4 py-8 text-texto">
+      <div className="mx-auto max-w-md space-y-6">
+        <header className="space-y-3">
+          <h1 className="text-center text-2xl font-semibold">Vivaleve</h1>
+          {estado?.estado === 'em_andamento' && !menor && (
+            <div className="h-2 w-full overflow-hidden rounded-full bg-superficie">
+              {/* Nas perguntas de saúde (peso, hábitos difíceis) o progresso fica em tom brando. */}
+              <div
+                className={`h-full transition-all ${atual?.dadoSaude || estado?.proxima === 'consentimento_saude' ? 'bg-secundaria' : 'bg-destaque'}`}
+                style={{ width: `${progresso}%` }}
+              />
+            </div>
+          )}
+          <p className="text-center text-sm text-texto-2">
+            Já é assinante? <a className="underline" href="/entrar">Entrar</a>
+          </p>
+        </header>
+
+        {erro && <p className="rounded-botao bg-destaque-suave p-3 text-sm text-texto">{erro}</p>}
+
+        {menor ? (
+          <Mensagem titulo="Obrigado pelo interesse!">
+            O Vivaleve é destinado a pessoas com 18 anos ou mais. Por isso, não podemos continuar. Nenhuma das suas
+            respostas foi guardada.
+            <button type="button" className={`${botao} mt-6`} onClick={recomecar}>
+              Voltar ao início
+            </button>
+          </Mensagem>
+        ) : !estado || !estrutura ? (
+          !erro && <p className="text-center">Carregando…</p>
+        ) : estado.estado === 'encerrada_sem_consentimento' ? (
+          <Mensagem titulo="Tudo bem">
+            Sem o consentimento para dados de saúde não conseguimos montar seu plano. As respostas que você deu foram
+            apagadas.
+            <button type="button" className={`${botao} mt-6`} onClick={recomecar}>
+              Recomeçar o quiz
+            </button>
+          </Mensagem>
+        ) : estado.estado === 'concluida' ? (
+          <Compilando>
+            <Oferta respostas={estado.respostas} imc={estado.imc} aoRefazer={recomecar} />
+          </Compilando>
+        ) : estado.proxima === 'consentimento_saude' ? (
+          <ConsentimentoSaude
+            aoResponder={async (aceito) => {
+              const r = await enviar(() =>
+                requisitar<EstadoQuiz>('/app/quiz/sessoes/atual/consentimento-saude', 'POST', { aceito })
+              );
+              if (r) setEstado(r);
+            }}
+          />
+        ) : estado.proxima === 'email' ? (
+          <Email
+            imc={estado.imc}
+            leadRegistrado={Boolean(estado.leadRegistrado)}
+            aoEnviar={async (email, aceitaMarketing) => {
+              const r = await enviar(async () => {
+                await requisitar('/app/quiz/sessoes/atual/email', 'POST', { email, aceitaMarketing });
+                return requisitar<EstadoQuiz>('/app/quiz/sessoes/atual/concluir', 'POST');
+              });
+              if (r) setEstado(r);
+            }}
+          />
+        ) : atual ? (
+          <PerguntaTela
+            key={atual.codigo}
+            pergunta={atual}
+            valorInicial={estado.respostas[atual.codigo]}
+            imc={estado.imc}
+            aoResponder={(valor) => responder(atual.codigo, valor)}
+          />
+        ) : null}
+      </div>
+    </main>
+  );
+}
+
+const ETAPAS_COMPILACAO = [
+  'Analisando suas respostas',
+  'Considerando sua rotina e seu nível de atividade',
+  'Respeitando suas preferências e restrições',
+  'Organizando suas refeições do dia'
+];
+
+// Tela de transição ao concluir o quiz; ao chegar a 100% mostra o conteúdo final.
+// Sem estatísticas ou depoimentos (06 §9.1).
+function Compilando({ children }: { children: ReactNode }) {
+  const [progresso, setProgresso] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setProgresso((p) => {
+        if (p >= 100) {
+          window.clearInterval(id);
+          return 100;
+        }
+        return p + 1;
+      });
+    }, 60);
+    return () => window.clearInterval(id);
+  }, []);
+
+  if (progresso >= 100) {
+    return <>{children}</>;
+  }
+
+  const etapa = Math.min(ETAPAS_COMPILACAO.length - 1, Math.floor(progresso / (100 / ETAPAS_COMPILACAO.length)));
+  const raio = 54;
+  const circunferencia = 2 * Math.PI * raio;
+
+  return (
+    <section className="space-y-8 rounded-cartao bg-white p-6 text-center" aria-live="polite">
+      <h2 className="text-2xl font-semibold leading-snug">Compilando seu plano alimentar personalizado</h2>
+      <div className="relative mx-auto h-40 w-40">
+        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+          <circle cx="60" cy="60" r={raio} fill="none" stroke="#F6F6F8" strokeWidth="10" />
+          <circle
+            cx="60"
+            cy="60"
+            r={raio}
+            fill="none"
+            stroke="#FFA157"
+            strokeWidth="10"
+            strokeLinecap="round"
+            strokeDasharray={circunferencia}
+            strokeDashoffset={circunferencia * (1 - progresso / 100)}
+          />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-2xl font-semibold">{progresso}%</span>
+      </div>
+      <ul className="space-y-2 text-left">
+        {ETAPAS_COMPILACAO.map((texto, i) => (
+          <li key={texto} className={i <= etapa ? 'text-texto' : 'text-texto-3'}>
+            <span aria-hidden className="mr-2">{i < etapa ? '✓' : i === etapa ? '•' : '○'}</span>
+            {texto}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Mensagem({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section className="rounded-cartao bg-white p-6 text-center">
+      <h2 className="mb-3 text-xl font-semibold">{titulo}</h2>
+      <div className="text-texto-2">{children}</div>
+    </section>
+  );
+}
+
+function PerguntaTela({
+  pergunta,
+  valorInicial,
+  imc,
+  aoResponder
+}: {
+  pergunta: Pergunta;
+  valorInicial: unknown;
+  imc?: number;
+  aoResponder: (valor: unknown) => void;
+}) {
+  const [multipla, setMultipla] = useState<string[]>(Array.isArray(valorInicial) ? (valorInicial as string[]) : []);
+  const [texto, setTexto] = useState(valorInicial == null ? '' : String(valorInicial));
+
+  function alternar(opcao: Opcao) {
+    setMultipla((atual) => {
+      if (atual.includes(opcao.codigo)) return atual.filter((c) => c !== opcao.codigo);
+      if (opcao.exclusiva) return [opcao.codigo];
+      const exclusivas = pergunta.opcoes.filter((o) => o.exclusiva).map((o) => o.codigo);
+      return [...atual.filter((c) => !exclusivas.includes(c)), opcao.codigo];
+    });
+  }
+
+  function enviarCampo(evento: FormEvent) {
+    evento.preventDefault();
+    if (pergunta.tipo === 'data') {
+      aoResponder(texto === '' ? null : texto);
+    } else {
+      aoResponder(Number(texto.replace(',', '.')));
+    }
+  }
+
+  return (
+    <section className="space-y-5">
+      <p className="text-center text-sm font-medium text-texto-2">{pergunta.bloco}</p>
+      <h2 className="text-center text-2xl font-semibold leading-snug">{pergunta.texto}</h2>
+      {pergunta.ajuda && <p className="text-center text-texto-2">{pergunta.ajuda}</p>}
+
+      {pergunta.tipo === 'unica' && (
+        <div className="space-y-3">
+          {pergunta.opcoes.map((o) => (
+            <button
+              key={o.codigo}
+              type="button"
+              onClick={() => aoResponder(o.codigo)}
+              className={`${cartao} ${valorInicial === o.codigo ? 'border-primaria bg-primaria-suave' : 'border-transparent bg-white/70 hover:bg-white'}`}
+            >
+              {o.texto}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {pergunta.tipo === 'multipla' && (
+        <div className="space-y-3">
+          {pergunta.opcoes.map((o) => (
+            <button
+              key={o.codigo}
+              type="button"
+              onClick={() => alternar(o)}
+              className={`${cartao} flex items-center justify-between ${multipla.includes(o.codigo) ? 'border-primaria bg-primaria-suave' : 'border-transparent bg-white/70 hover:bg-white'}`}
+            >
+              <span>{o.texto}</span>
+              <span aria-hidden>{multipla.includes(o.codigo) ? '✓' : ''}</span>
+            </button>
+          ))}
+          <button type="button" className={botao} disabled={multipla.length === 0} onClick={() => aoResponder(multipla)}>
+            Próximo passo
+          </button>
+        </div>
+      )}
+
+      {pergunta.tipo === 'escala' && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-5 gap-2">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => aoResponder(n)}
+                className={`rounded-botao border py-4 text-lg ${valorInicial === n ? 'border-primaria bg-primaria-suave' : 'border-transparent bg-white/70 hover:bg-white'}`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+          <div className="flex justify-between text-sm text-texto-2">
+            <span>Nada a ver comigo</span>
+            <span>Tudo a ver comigo</span>
+          </div>
+        </div>
+      )}
+
+      {(pergunta.tipo === 'numero' || pergunta.tipo === 'data') && (
+        <form onSubmit={enviarCampo} className="space-y-4">
+          <div className="flex items-center gap-2 rounded-botao bg-white px-4">
+            <input
+              className="w-full bg-transparent py-3 outline-none"
+              type={pergunta.tipo === 'data' ? 'date' : 'text'}
+              inputMode={pergunta.tipo === 'numero' ? 'decimal' : undefined}
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              placeholder={pergunta.minimo != null ? `${pergunta.minimo} a ${pergunta.maximo}` : undefined}
+              aria-label={pergunta.texto}
+            />
+            {pergunta.unidade && <span className="text-texto-2">{pergunta.unidade}</span>}
+          </div>
+          {pergunta.codigo === 'peso_desejado' && imc != null && (
+            <p className="rounded-botao bg-white p-3 text-center text-sm text-texto-2">
+              Seu IMC hoje é {String(imc).replace('.', ',')}. Ele é só um ponto de partida: vamos definir sua meta
+              com calma e no seu ritmo.
+            </p>
+          )}
+          <button type="submit" className={botao} disabled={pergunta.obrigatoria && texto === ''}>
+            Continuar
+          </button>
+          {!pergunta.obrigatoria && (
+            <button type="button" className="w-full py-2 text-texto-2" onClick={() => aoResponder(null)}>
+              Pular esta pergunta
+            </button>
+          )}
+        </form>
+      )}
+    </section>
+  );
+}
+
+function ConsentimentoSaude({ aoResponder }: { aoResponder: (aceito: boolean) => void }) {
+  const [texto, setTexto] = useState<ConsentimentoTexto | null>(null);
+  const [marcado, setMarcado] = useState(false);
+
+  useEffect(() => {
+    requisitar<ConsentimentoTexto>('/app/consentimentos/versao-atual?codigo=dados_saude')
+      .then(setTexto)
+      .catch(() => setTexto({ titulo: 'Uso dos seus dados de saúde', conteudo: '' }));
+  }, []);
+
+  return (
+    <section className="space-y-5 rounded-cartao bg-white p-6">
+      <h2 className="text-xl font-semibold">{texto?.titulo ?? 'Uso dos seus dados de saúde'}</h2>
+      <p className="whitespace-pre-line text-texto-2">{texto?.conteudo}</p>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" className="mt-1" checked={marcado} onChange={(e) => setMarcado(e.target.checked)} />
+        <span>Concordo com o uso dos meus dados de saúde para montar meu plano.</span>
+      </label>
+      <button type="button" className={botao} disabled={!marcado} onClick={() => aoResponder(true)}>
+        Continuar
+      </button>
+      <button type="button" className="w-full py-2 text-texto-2" onClick={() => aoResponder(false)}>
+        Não concordo
+      </button>
+    </section>
+  );
+}
+
+function Email({
+  imc,
+  leadRegistrado,
+  aoEnviar
+}: {
+  imc?: number;
+  leadRegistrado: boolean;
+  aoEnviar: (email: string, aceitaMarketing: boolean) => void;
+}) {
+  const [email, setEmail] = useState('');
+  const [marketing, setMarketing] = useState(false);
+
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        aoEnviar(email, marketing);
+      }}
+    >
+      <h2 className="text-center text-2xl font-semibold leading-snug">
+        Digite seu e-mail para receber seu plano alimentar personalizado
+      </h2>
+      {imc != null && (
+        <p className="text-center text-texto-2">Seu IMC atual: {String(imc).replace('.', ',')}</p>
+      )}
+      <input
+        className="w-full rounded-botao bg-white px-4 py-3 outline-none"
+        type="email"
+        autoComplete="email"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder="seu@email.com"
+        aria-label="E-mail"
+      />
+      <label className="flex items-start gap-3 text-sm text-texto-2">
+        <input type="checkbox" className="mt-1" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
+        <span>Quero receber novidades e dicas do Vivaleve por e-mail (opcional).</span>
+      </label>
+      <button type="submit" className={botao}>
+        {leadRegistrado ? 'Confirmar' : 'Enviar'}
+      </button>
+      <p className="text-center text-xs text-texto-2">
+        Seus dados ficam protegidos e são apagados em 7 dias se você não contratar.
+      </p>
+    </form>
+  );
+}
