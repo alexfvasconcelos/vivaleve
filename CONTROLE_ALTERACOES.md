@@ -426,3 +426,9 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
 ### CHG-038 — Período da lista de compras explícito
 - Data: 2026-12-26
 - A lista de compras ganhou um aviso: rende 7 dias (datas da semana), N refeições para 1 pessoa, com a sugestão de comprar perecíveis em duas vezes e a orientação de avançar a semana para ver a próxima lista.
+
+### CHG-039 — Tela de receitas redesenhada
+- Data: 2026-12-26
+- As receitas aparecem em uma grade de cartões com ícone da refeição, tempo de preparo, kcal por porção e macros escritos por extenso (proteína, carboidrato e gordura), além de "No seu cardápio: Almoço de sex 25/12…". Ao tocar num cartão, o detalhe com ingredientes e preparo abre abaixo.
+- Todos os valores mostrados são de 1 porção, porque no cardápio a quantidade varia por dia. Antes a mesma receita podia aparecer com kcal diferentes. O texto "2 porções · P/C/G" foi substituído por rótulos claros.
+- Teste no navegador: 18 de 18 ok.

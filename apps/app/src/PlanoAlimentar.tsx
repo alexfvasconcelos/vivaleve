@@ -169,12 +169,28 @@ export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' 
     try { localStorage.setItem(chaveCompras, JSON.stringify([...novo])); } catch { /* sem armazenamento local */ }
   }
 
+  // Em que dias/refeições cada receita aparece na semana.
+  const ocorrencias = useMemo(() => {
+    const m = new Map<string, { data: string; refeicao: string; nomeRefeicao: string }[]>();
+    plano?.dias.forEach((d) => d.itens.forEach((it) => {
+      m.set(it.receita, [...(m.get(it.receita) ?? []), { data: d.data, refeicao: it.refeicao, nomeRefeicao: it.nomeRefeicao }]);
+    }));
+    return m;
+  }, [plano]);
+
   const receitasUnicas = useMemo(() => {
     const mapa = new Map<string, Item>();
     plano?.dias.forEach((d) => d.itens.forEach((it) => {
       if (!mapa.has(it.receita) || it.porcao === 1) mapa.set(it.receita, it);
     }));
-    return [...mapa.values()].sort((a, b) => a.nomeReceita.localeCompare(b.nomeReceita));
+    // Na tela de receitas, tudo em 1 porção da receita (no cardápio a quantidade varia por dia).
+    const umaPorcao = (it: Item): Item => {
+      const f = it.porcao || 1;
+      const r = (v: number) => Math.round(v / f);
+      return { ...it, porcao: 1, totalG: undefined, kcal: r(it.kcal), proteina: r(it.proteina), carboidrato: r(it.carboidrato),
+        gordura: r(it.gordura), fibra: r(it.fibra), ingredientes: it.ingredientes.map((i) => ({ ...i, gramas: r(i.gramas) })) };
+    };
+    return [...mapa.values()].map(umaPorcao).sort((a, b) => a.nomeReceita.localeCompare(b.nomeReceita));
   }, [plano]);
 
   async function gerarNovo() {
@@ -349,15 +365,53 @@ export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' 
   }
 
   if (visao === 'receitas') {
+    const aberto = receitasUnicas.find((it) => it.receita === aberta) ?? null;
     return (
       <div className="space-y-4">
         {aviso}
         {navegacao}
-        <TituloCartao icone="receita">Receitas da semana {plano.semanaExibida}</TituloCartao>
-        {receitasUnicas.map((it) => (
-          <CartaoReceita key={it.receita} item={it} aberta={aberta === it.receita}
-            aoAlternar={() => setAberta(aberta === it.receita ? null : it.receita)} />
-        ))}
+        <section className="space-y-4 rounded-cartao bg-white p-4 md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <TituloCartao icone="receita">Receitas da semana {plano.semanaExibida}</TituloCartao>
+            <span className="rounded-etiqueta bg-trilha px-2.5 py-1 text-xs font-medium text-texto-2">{receitasUnicas.length} receitas</span>
+          </div>
+          <p className="text-sm text-texto-2">Todas as receitas do seu cardápio desta semana, com os valores de <strong className="text-texto">1 porção</strong>. No Plano alimentar, a quantidade de cada dia já vem ajustada à sua meta. Toque numa receita para ver os ingredientes e o modo de preparo.</p>
+          <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {receitasUnicas.map((it) => {
+              const onde = ocorrencias.get(it.receita) ?? [];
+              const ativo = aberta === it.receita;
+              return (
+                <button key={it.receita} type="button" onClick={() => setAberta(ativo ? null : it.receita)}
+                  className={`flex flex-col gap-3 rounded-cartao p-4 text-left transition ${ativo ? 'bg-primaria-suave ring-2 ring-primaria' : 'bg-trilha hover:bg-superficie-alt/70'}`}>
+                  <div className="flex items-start gap-3">
+                    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-botao ${COR_CABECALHO[it.refeicao] ?? 'bg-white'}`}>
+                      <Icone nome={ICONE_REFEICAO[it.refeicao] ?? 'talheres'} className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold leading-snug">{it.nomeReceita}</p>
+                      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-texto-2">
+                        <span className="inline-flex items-center gap-1"><Icone nome="relogio" className="h-3.5 w-3.5" />{it.tempoMin} min de preparo</span>
+                        <span className="inline-flex items-center gap-1"><Icone nome="fogo" className="h-3.5 w-3.5" />{it.kcal} kcal por porção</span>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
+                    <span className="rounded-etiqueta bg-secundaria-suave px-1 py-1.5"><b className="block text-sm">{it.proteina} g</b>proteína</span>
+                    <span className="rounded-etiqueta bg-primaria-suave px-1 py-1.5"><b className="block text-sm">{it.carboidrato} g</b>carboidrato</span>
+                    <span className="rounded-etiqueta bg-destaque-suave px-1 py-1.5"><b className="block text-sm">{it.gordura} g</b>gordura</span>
+                  </div>
+                  <p className="text-xs text-texto-2">
+                    <span className="font-medium text-texto">No seu cardápio:</span>{' '}
+                    {onde.map((o) => `${o.nomeRefeicao} de ${diaSemana(o.data)} ${dataCurta(o.data)}`).join(' · ')}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+        {aberto && (
+          <CartaoReceita item={aberto} aberta aoAlternar={() => setAberta(null)} />
+        )}
       </div>
     );
   }
@@ -498,7 +552,7 @@ function CartaoReceita({ item, aberta, aoAlternar, mostrarRefeicao = false, aoTr
           )}
           <h3 className="font-semibold">{item.nomeReceita}</h3>
           <p className="text-sm text-texto-2">
-            {porcaoTexto(item.porcao)} · {item.tempoMin} min · P {item.proteina} g · C {item.carboidrato} g · G {item.gordura} g
+            {item.tempoMin} min · {totalItem(item)} g no prato · proteína {item.proteina} g · carboidrato {item.carboidrato} g · gordura {item.gordura} g
           </p>
         </div>
         <span className="shrink-0 text-right">
@@ -509,7 +563,7 @@ function CartaoReceita({ item, aberta, aoAlternar, mostrarRefeicao = false, aoTr
       {aberta && (
         <div className="space-y-3 border-t border-trilha p-5 text-sm">
           <div>
-            <h4 className="mb-1 font-semibold">Ingredientes ({porcaoTexto(item.porcao)})</h4>
+            <h4 className="mb-1 font-semibold">{mostrarRefeicao && item.totalG !== undefined ? 'Ingredientes na sua quantidade' : 'Ingredientes (1 porção)'}</h4>
             <ul className="space-y-1">
               {item.ingredientes.map((i) => (
                 <li key={i.alimento} className="flex justify-between gap-4">
