@@ -287,6 +287,17 @@ export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' 
               </span>
             )}
           </div>
+          <div className="flex items-start gap-3 rounded-botao bg-secundaria-suave p-3 text-sm">
+            <Icone nome="calendario" className="mt-0.5 h-5 w-5 text-texto-2" />
+            <p>
+              <strong>Esta lista rende 7 dias: de {dataCurta(plano.inicioSemana)} a {dataCurta(plano.fimSemana)}.</strong>{' '}
+              <span className="text-texto-2">
+                São {plano.dias.reduce((t, d) => t + d.itens.length, 0)} refeições para 1 pessoa (você), seguindo o plano da semana {plano.semanaExibida}.
+                Itens perecíveis, como frutas, verduras e carnes frescas, podem ser comprados em duas vezes.
+                Para a semana seguinte, avance com a seta acima e veja a nova lista.
+              </span>
+            </p>
+          </div>
           {compras && (
             <div className="h-1.5 overflow-hidden rounded-full bg-trilha">
               <div className="h-full rounded-full bg-primaria transition-all"
@@ -331,7 +342,7 @@ export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' 
               ))}
             </div>
           )}
-          <p className="text-xs text-texto-2">Quantidades somadas dos 7 dias do seu plano, no peso indicado na receita (pronto ou cru). Toque num item para marcar como comprado.</p>
+          <p className="text-xs text-texto-2">Quantidades somadas das refeições dos 7 dias desta semana, no peso indicado na receita (pronto ou cru). Toque num item para marcar como comprado.</p>
         </section>
       </div>
     );

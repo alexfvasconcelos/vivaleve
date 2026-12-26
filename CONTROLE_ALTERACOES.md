@@ -422,3 +422,7 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
 ### CHG-037 — Nome curto preserva a forma do produto
 - Data: 2026-12-25
 - `nomeCurto` mantém formas que mudam a compra ou a medida: "Leite em pó" (antes aparecia só "Leite", e podia ser lido como leite líquido em ml), "Tomate (extrato)", "Atum (conserva em óleo)". Vale para a grade do plano e para a lista de compras.
+
+### CHG-038 — Período da lista de compras explícito
+- Data: 2026-12-26
+- A lista de compras ganhou um aviso: rende 7 dias (datas da semana), N refeições para 1 pessoa, com a sugestão de comprar perecíveis em duas vezes e a orientação de avançar a semana para ver a próxima lista.
