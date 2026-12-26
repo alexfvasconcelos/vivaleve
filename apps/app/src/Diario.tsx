@@ -51,6 +51,10 @@ const SENTIMENTOS: Record<string, string> = {
   satisfeito: 'Satisfeito(a)', com_fome: 'Ainda com fome', cheio_demais: 'Cheio(a) demais', bem_disposto: 'Bem-disposto(a)'
 };
 
+const COR_REFEICAO_DIARIO: Record<string, string> = {
+  cafe: 'bg-primaria', lanche_manha: 'bg-secundaria', almoco: 'bg-secundaria', lanche: 'bg-destaque', jantar: 'bg-superficie-alt'
+};
+
 function somarDias(iso: string, dias: number) {
   const d = new Date(`${iso}T12:00:00`);
   d.setDate(d.getDate() + dias);
@@ -168,32 +172,68 @@ export default function Diario() {
 
       {erro && <p className="rounded-botao bg-destaque-suave p-3 text-sm">{erro}</p>}
 
-      <section className="space-y-3 rounded-cartao bg-white p-6">
-        <TituloCartao icone="talheres" className="text-base">Refeições do seu plano</TituloCartao>
-        {dia.refeicoesPlano.length === 0 && <p className="text-sm text-texto-2">Sem plano para este dia.</p>}
-        {dia.refeicoesPlano.map((item) => (
-          <div key={item.refeicao} className="flex flex-wrap items-center justify-between gap-3 border-b border-trilha pb-3 last:border-0">
-            <div>
-              <p className="flex items-center gap-1 text-xs text-texto-2"><Icone nome={ICONE_REFEICAO[item.refeicao] ?? 'talheres'} className="h-3.5 w-3.5" />{item.nomeRefeicao}</p>
-              <p className="font-medium">{item.nomeReceita}</p>
-              <p className="text-sm text-texto-2">{item.kcal} kcal</p>
-            </div>
-            {registradas.has(item.refeicao) ? (
-              <span className="inline-flex items-center gap-1 rounded-etiqueta bg-primaria-suave px-2 py-1 text-sm"><Icone nome="check" className="h-4 w-4" />Registrada</span>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <select aria-label="Como você se sentiu?" value={sentimento[item.refeicao] ?? ''}
-                  onChange={(e) => setSentimento({ ...sentimento, [item.refeicao]: e.target.value })}
-                  className="rounded-botao border border-superficie-alt bg-white px-2 py-2 text-sm">
-                  <option value="">Como se sentiu? (opcional)</option>
-                  {Object.entries(SENTIMENTOS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                </select>
-                <button type="button" onClick={() => registrarPlano(item)}
-                  className="rounded-botao bg-primaria px-3 py-2 text-sm font-medium">Comi esta refeição</button>
-              </div>
-            )}
+      <section className="space-y-4 rounded-cartao bg-white p-4 md:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <TituloCartao icone="talheres" className="text-base">Refeições do seu plano</TituloCartao>
+          {dia.refeicoesPlano.length > 0 && (
+            <span className="rounded-etiqueta bg-trilha px-2.5 py-1 text-xs font-medium text-texto-2">
+              {dia.refeicoesPlano.filter((it) => registradas.has(it.refeicao)).length} de {dia.refeicoesPlano.length} feitas
+            </span>
+          )}
+        </div>
+        {dia.refeicoesPlano.length > 0 && (
+          <div className="flex gap-1.5">
+            {dia.refeicoesPlano.map((it) => (
+              <span key={it.refeicao} className={`h-1.5 flex-1 rounded-full ${registradas.has(it.refeicao) ? 'bg-primaria' : 'bg-trilha'}`} />
+            ))}
           </div>
-        ))}
+        )}
+        {dia.refeicoesPlano.length === 0 && <p className="text-sm text-texto-2">Sem plano para este dia.</p>}
+        <div className="grid items-start gap-3 sm:grid-cols-2">
+          {dia.refeicoesPlano.map((item) => {
+            const feita = registradas.has(item.refeicao);
+            return (
+              <div key={item.refeicao}
+                className={`flex flex-col gap-3 rounded-cartao p-4 transition ${feita ? 'bg-primaria-suave/60' : 'bg-trilha'}`}>
+                <div className="flex items-start gap-3">
+                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-botao ${COR_REFEICAO_DIARIO[item.refeicao] ?? 'bg-white'}`}>
+                    <Icone nome={ICONE_REFEICAO[item.refeicao] ?? 'talheres'} className="h-5 w-5 text-texto" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs text-texto-2">{item.nomeRefeicao}</p>
+                    <p className="font-medium leading-snug">{item.nomeReceita}</p>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-texto-2"><Icone nome="fogo" className="h-3.5 w-3.5" />{item.kcal} kcal</p>
+                  </div>
+                  {feita && (
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primaria" title="Registrada">
+                      <Icone nome="check" className="h-4 w-4" />
+                    </span>
+                  )}
+                </div>
+                {!feita && (
+                  <>
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Como você se sentiu? (opcional)">
+                      {Object.entries(SENTIMENTOS).map(([v, t]) => {
+                        const ativo = sentimento[item.refeicao] === v;
+                        return (
+                          <button key={v} type="button" aria-pressed={ativo}
+                            onClick={() => setSentimento({ ...sentimento, [item.refeicao]: ativo ? '' : v })}
+                            className={`rounded-full px-2.5 py-1 text-xs transition ${ativo ? 'bg-texto text-white' : 'bg-white text-texto-2 hover:bg-superficie-alt'}`}>
+                            {t}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <button type="button" onClick={() => registrarPlano(item)}
+                      className="flex items-center justify-center gap-1.5 rounded-botao bg-primaria py-2.5 text-sm font-medium hover:brightness-95">
+                      <Icone nome="check" className="h-4 w-4" />Comi esta refeição
+                    </button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       <section className="space-y-3 rounded-cartao bg-white p-6">

@@ -407,3 +407,8 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
 ### CHG-034 — Figura do corpo no Progresso
 - Data: 2026-12-25
 - A silhueta desenhada foi trocada pela imagem fornecida pelo cliente (`img_progresso.jpeg`, copiada para `apps/app/src/assets/corpo.jpeg`), com os marcadores das medidas sobrepostos em SVG. Build ok.
+
+### CHG-035 — Diário: refeições do plano em cartões
+- Data: 2026-12-25
+- As refeições do plano no Diário viraram cartões em duas colunas, com ícone na cor da refeição, um contador e uma barra "X de Y feitas". O sentimento passou a ser escolhido em botões em pílula (antes era um select), e o botão "Comi esta refeição" ocupa a largura do cartão. Refeições registradas aparecem em verde, com um check.
+- Teste no navegador: 16 verificações do desktop ok.
