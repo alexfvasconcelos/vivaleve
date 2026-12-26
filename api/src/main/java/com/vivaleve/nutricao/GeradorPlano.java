@@ -66,8 +66,38 @@ public final class GeradorPlano {
     // evitar: receitas da semana anterior, penalizadas para dar variedade ao longo das semanas.
     public static Resultado gerar(MotorMetas.Metas metas, int quantidadeRefeicoes, List<Receita> receitas,
                                   Restricoes restricoes, long semente, Set<String> evitar) {
+        return gerar(metas, quantidadeRefeicoes, receitas, restricoes, semente, evitar, Map.of());
+    }
+
+    // Refeições de pré e pós-treino de quem faz academia (refeição → "pre" | "pos").
+    public static Map<String, String> refeicoesTreino(String horario, int quantidadeRefeicoes) {
+        Set<String> tem = new java.util.HashSet<>();
+        refeicoes(quantidadeRefeicoes).forEach(r -> tem.add(r.codigo()));
+        Map<String, String> m = new HashMap<>();
+        java.util.function.BiConsumer<String, String> por = (codigo, tipo) -> {
+            if (tem.contains(codigo) && !m.containsKey(codigo)) {
+                m.put(codigo, tipo);
+            }
+        };
+        switch (horario == null ? "" : horario) {
+            case "manha" -> { por.accept("cafe", "pre"); por.accept(tem.contains("lanche_manha") ? "lanche_manha" : "almoco", "pos"); }
+            case "inicio_tarde" -> { por.accept("almoco", "pre"); por.accept(tem.contains("lanche") ? "lanche" : "jantar", "pos"); }
+            case "fim_tarde" -> { por.accept(tem.contains("lanche") ? "lanche" : "almoco", "pre"); por.accept("jantar", "pos"); }
+            default -> { }
+        }
+        return m;
+    }
+
+    // treino: na refeição de pós-treino favorece receitas com mais proteína; no pré-treino, mais carboidrato.
+    public static Resultado gerar(MotorMetas.Metas metas, int quantidadeRefeicoes, List<Receita> receitas,
+                                  Restricoes restricoes, long semente, Set<String> evitar, Map<String, String> treino) {
         List<String> obs = new ArrayList<>();
-        List<Refeicao> grade = refeicoes(quantidadeRefeicoes);
+        List<Refeicao> grade = refeicoes(quantidadeRefeicoes).stream()
+                .map(r -> treino.containsKey(r.codigo())
+                        ? new Refeicao(r.codigo(), r.nome() + ("pre".equals(treino.get(r.codigo())) ? " · pré-treino" : " · pós-treino"),
+                                r.tipoReceita(), r.percentual())
+                        : r)
+                .toList();
         Map<String, List<Receita>> candidatas = new HashMap<>();
         for (Refeicao r : grade) {
             candidatas.computeIfAbsent(r.tipoReceita(), tipo -> candidatasPara(tipo, receitas, restricoes, obs));
@@ -94,7 +124,8 @@ public final class GeradorPlano {
                     }
                     double p = porcao(alvo, c.kcal());
                     double nota = Math.abs(c.kcal() * p - alvo) / alvo + 0.03 * usos.getOrDefault(c.codigo(), 0)
-                            + (evitar.contains(c.codigo()) ? 0.08 : 0) + 0.001 * k;
+                            + (evitar.contains(c.codigo()) ? 0.08 : 0) + 0.001 * k
+                            - bonusTreino(treino.get(r.codigo()), c);
                     if (nota < melhorNota) {
                         melhorNota = nota;
                         melhor = c;
@@ -161,6 +192,13 @@ public final class GeradorPlano {
         return usos.getOrDefault(c.codigo(), 0) < MAX_USOS_SEMANA
                 && !c.codigo().equals(anterior.get(r.codigo()))
                 && mesmoDia.stream().noneMatch(it -> it.receita().equals(c.codigo()));
+    }
+
+    private static double bonusTreino(String tipo, Receita c) {
+        if (tipo == null || c.kcal() <= 0) {
+            return 0;
+        }
+        return "pos".equals(tipo) ? 0.30 * (c.proteina() * 4 / c.kcal()) : 0.20 * (c.carboidrato() * 4 / c.kcal());
     }
 
     static double porcao(double alvoKcal, double kcalReceita) {

@@ -6,11 +6,17 @@ import java.util.List;
 // Cálculo de metas (06 §10.5 e §10.6). REGRAS PROPOSTAS, pendentes de validação por nutricionista:
 // só podem orientar assinantes em modo de teste até a validação (CHG-021).
 public final class MotorMetas {
-    public static final String VERSAO_REGRAS = "proposta-2026-12-25";
+    public static final String VERSAO_REGRAS = "proposta-2026-12-26";
 
     private MotorMetas() {}
 
-    public record Perfil(String sexo, int idade, double alturaCm, double pesoKg, double metaKg, String atividade) {}
+    // objetivo: perder_peso | definir | manter | ganhar_massa | ganhar_peso; null = perfis antigos (decide pela meta de peso).
+    public record Perfil(String sexo, int idade, double alturaCm, double pesoKg, double metaKg, String atividade,
+                         String objetivo, boolean academia) {
+        public Perfil(String sexo, int idade, double alturaCm, double pesoKg, double metaKg, String atividade) {
+            this(sexo, idade, alturaCm, pesoKg, metaKg, atividade, null, false);
+        }
+    }
 
     public record Metas(double tmb, double gastoDiario, double kcal, double proteinaG, double gorduraG,
                         double carboidratoG, double fibraMinG, double fibraMaxG, double sodioMaxMg,
@@ -35,25 +41,40 @@ public final class MotorMetas {
         double gasto = tmb * fatorAtividade(p.atividade());
         double imc = p.pesoKg() / Math.pow(p.alturaCm() / 100, 2);
 
+        String objetivo = p.objetivo() != null ? p.objetivo()
+                : p.metaKg() < p.pesoKg() - 0.5 ? "perder_peso"
+                : p.metaKg() > p.pesoKg() + 0.5 ? "ganhar_peso" : "manter";
+        if (("perder_peso".equals(objetivo) || "definir".equals(objetivo)) && imc < 18.5) {
+            obs.add("IMC abaixo de 18,5: sem déficit calórico (plano de manutenção).");
+            objetivo = "manter";
+        }
+        // Valores PROPOSTOS por objetivo, pendentes de validação por nutricionista.
         String estrategia;
         double kcal;
-        if (p.metaKg() < p.pesoKg() - 0.5) {
-            if (imc < 18.5) {
-                estrategia = "manutencao";
-                kcal = gasto;
-                obs.add("IMC abaixo de 18,5: sem déficit calórico (plano de manutenção).");
-            } else {
+        switch (objetivo) {
+            case "perder_peso" -> {
                 estrategia = "perda";
                 // Déficit: no máximo 20% do gasto e perda de até 1% do peso por semana (7.700 kcal/kg).
-                double deficit = Math.min(0.20 * gasto, 0.01 * p.pesoKg() * 7700 / 7);
-                kcal = gasto - deficit;
+                kcal = gasto - Math.min(0.20 * gasto, 0.01 * p.pesoKg() * 7700 / 7);
             }
-        } else if (p.metaKg() > p.pesoKg() + 0.5) {
-            estrategia = "ganho";
-            kcal = gasto * 1.10;
-        } else {
-            estrategia = "manutencao";
-            kcal = gasto;
+            case "definir" -> {
+                estrategia = "definicao";
+                // Déficit menor (até 10%) para preservar a massa muscular.
+                kcal = gasto - Math.min(0.10 * gasto, 0.01 * p.pesoKg() * 7700 / 7);
+            }
+            case "ganhar_massa" -> {
+                estrategia = "recomposicao";
+                // Recomposição: calorias da manutenção, proteína alta, peso estável.
+                kcal = gasto;
+            }
+            case "ganhar_peso" -> {
+                estrategia = "ganho";
+                kcal = gasto * 1.10;
+            }
+            default -> {
+                estrategia = "manutencao";
+                kcal = gasto;
+            }
         }
         double piso = Math.max(masculino ? 1500 : 1200, tmb);
         if (kcal < piso) {
@@ -62,7 +83,9 @@ public final class MotorMetas {
         }
         kcal = Math.round(kcal / 10.0) * 10;
 
-        double proteinaPorKg = "ganho".equals(estrategia) ? 2.0 : 1.6;
+        // Proteína: 2,0 g/kg para ganho, definição e recomposição, e para quem treina; 1,6 g/kg nos demais.
+        boolean proteinaAlta = p.academia() || List.of("ganho", "definicao", "recomposicao").contains(estrategia);
+        double proteinaPorKg = proteinaAlta ? 2.0 : 1.6;
         double proteina = proteinaPorKg * p.pesoKg();
         double gordura = Math.max(0.25 * kcal / 9, 0.6 * p.pesoKg());
         double carboidrato = (kcal - proteina * 4 - gordura * 9) / 4;

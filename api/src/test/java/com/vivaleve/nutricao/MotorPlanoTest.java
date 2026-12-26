@@ -43,6 +43,39 @@ class MotorPlanoTest {
         assertEquals(Math.round(m.gastoDiario() * 1.10 / 10.0) * 10, m.kcal(), 10);
     }
 
+    @Test
+    void academiaGanharMassaMantemCaloriasComProteinaAlta() {
+        // 74 kg, treina: recomposição (ganhar músculo e perder gordura mantendo o peso)
+        var m = MotorMetas.calcular(new MotorMetas.Perfil("masculino", 35, 175, 74, 74, "moderado", "ganhar_massa", true));
+        assertEquals("recomposicao", m.estrategia());
+        assertEquals(Math.round(m.gastoDiario() / 10.0) * 10, m.kcal(), 10);
+        assertEquals(148, m.proteinaG());       // 2,0 g/kg
+    }
+
+    @Test
+    void manterSemTreinoTemProteinaPadrao() {
+        var m = MotorMetas.calcular(new MotorMetas.Perfil("masculino", 35, 175, 74, 74, "sedentario", "manter", false));
+        assertEquals("manutencao", m.estrategia());
+        assertEquals(118, m.proteinaG());       // 1,6 g/kg
+    }
+
+    @Test
+    void definirTemDeficitMenorQuePerderPeso() {
+        var definir = MotorMetas.calcular(new MotorMetas.Perfil("masculino", 35, 175, 80, 76, "moderado", "definir", true));
+        var perder = MotorMetas.calcular(new MotorMetas.Perfil("masculino", 35, 175, 80, 76, "moderado", "perder_peso", true));
+        assertEquals("definicao", definir.estrategia());
+        assertTrue(definir.kcal() > perder.kcal());
+        assertTrue(definir.kcal() >= definir.gastoDiario() * 0.9 - 10);
+    }
+
+    @Test
+    void refeicoesDePreEPosTreino() {
+        assertEquals(Map.of("lanche", "pre", "jantar", "pos"), GeradorPlano.refeicoesTreino("fim_tarde", 5));
+        assertEquals(Map.of("cafe", "pre", "lanche_manha", "pos"), GeradorPlano.refeicoesTreino("manha", 5));
+        assertEquals(Map.of("cafe", "pre", "almoco", "pos"), GeradorPlano.refeicoesTreino("manha", 3));
+        assertTrue(GeradorPlano.refeicoesTreino("varia", 5).isEmpty());
+    }
+
     private static List<GeradorPlano.Receita> receitas() {
         return receitas(6);
     }

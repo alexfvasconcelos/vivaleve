@@ -432,3 +432,19 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
 - As receitas aparecem em uma grade de cartões com ícone da refeição, tempo de preparo, kcal por porção e macros escritos por extenso (proteína, carboidrato e gordura), além de "No seu cardápio: Almoço de sex 25/12…". Ao tocar num cartão, o detalhe com ingredientes e preparo abre abaixo.
 - Todos os valores mostrados são de 1 porção, porque no cardápio a quantidade varia por dia. Antes a mesma receita podia aparecer com kcal diferentes. O texto "2 porções · P/C/G" foi substituído por rótulos claros.
 - Teste no navegador: 18 de 18 ok.
+
+### CHG-040 — Quiz com triagem de atividade física e objetivos por caminho
+- Data: 2026-12-26
+- **Quiz v2 (migração V11).** A versão 1 continua intacta. Logo após data de nascimento e sexo, entra a pergunta "Você pratica alguma atividade física?" (academia | caminhada | não pratico), e cada resposta abre um caminho:
+  - Academia: dias de treino, horário, se faz cardio e objetivo (ganhar massa mantendo o peso, definir, manter, ganhar peso).
+  - Caminhada: frequência e objetivo geral.
+  - Não pratica: esforço do dia a dia (o antigo `nivel_atividade`, reescrito) e objetivo geral (perder, manter, ganhar peso).
+  - A pergunta múltipla "objetivos", que não era usada no cálculo, saiu da versão 2.
+- **Motor (`MotorMetas`, regras `proposta-2026-12-26`).** O objetivo do quiz passa a definir a estratégia: perda, definição (déficit de até 10%), recomposição (calorias de manutenção), manutenção e ganho (+10%). A proteína é de 2,0 g/kg para quem treina e para ganho, definição e recomposição, e de 1,6 g/kg nos demais casos. Perfis do quiz v1 continuam decidindo pela meta de peso. **Valores propostos, pendentes de validação por nutricionista.**
+- **Atividade (`PlanoService.nivelAtividade`, proposta).** Academia conforme os dias de treino (+1 nível com cardio). Caminhada: 5 dias ou mais é moderado, menos é leve. Quem não treina usa o esforço do dia a dia.
+- **Pré e pós-treino (`GeradorPlano.refeicoesTreino`).** Conforme o horário do treino, as refeições recebem os rótulos "· pré-treino" e "· pós-treino". No pós-treino, o gerador favorece receitas mais proteicas; no pré-treino, as com mais carboidrato.
+- **Coerência.** Um peso desejado incompatível com o objetivo é recusado (`META_INCOERENTE`), no quiz e em Minha conta. Para manter ou ganhar massa, a tolerância é de 3 kg.
+- **Minha conta.** É possível editar a atividade, o objetivo e os dados de treino, com campos condicionais. Campos novos são validados pela versão atual do quiz.
+- **Plano.** Uma etiqueta mostra o objetivo, por exemplo "Objetivo: ganhar massa mantendo o peso".
+- **Testes.** `mvnw test`: 39 ok, com 4 novos no motor. Teste de API `testar_objetivos.py`: 13 de 13 ok, cobrindo os três caminhos do quiz, recomposição a 74 kg (P 148 g, pré-treino no lanche e pós-treino no jantar), manutenção (P 118 g), recusas por incoerência e trocas em Minha conta.
+- **Pendente.** Receitas novas ricas em proteína, que dependem de validação. Validação dos percentuais pelo nutricionista.

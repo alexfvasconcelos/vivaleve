@@ -42,12 +42,29 @@ interface Assinatura {
 const ROTULO: Record<string, string> = {
   peso_atual: 'Peso atual', peso_desejado: 'Peso desejado', altura: 'Altura', nivel_atividade: 'Nível de atividade',
   refeicoes_dia: 'Refeições por dia', tipo_alimentacao: 'Tipo de alimentação', restricoes: 'Alimentos que evita',
-  tempo_cozinhar: 'Tempo para cozinhar', habilidade_culinaria: 'Habilidade na cozinha'
+  tempo_cozinhar: 'Tempo para cozinhar', habilidade_culinaria: 'Habilidade na cozinha',
+  atividade_fisica: 'Atividade física', treino_dias: 'Dias de treino por semana', treino_horario: 'Horário do treino',
+  faz_cardio: 'Faz cardio ou caminhada', caminhada_frequencia: 'Dias de caminhada ou corrida',
+  objetivo_academia: 'Objetivo', objetivo_geral: 'Objetivo'
 };
+
+// Campos que dependem da atividade física (mesma lógica do quiz).
+function campoVisivel(codigo: string, form: Record<string, unknown>) {
+  const a = form.atividade_fisica as string | undefined;
+  switch (codigo) {
+    case 'nivel_atividade': return !a || a === 'nenhuma';
+    case 'treino_dias': case 'treino_horario': case 'faz_cardio': case 'objetivo_academia': return a === 'academia';
+    case 'caminhada_frequencia': return a === 'caminhada';
+    case 'objetivo_geral': return !!a && a !== 'academia';
+    default: return true;
+  }
+}
 
 const ICONE_CAMPO: Record<string, string> = {
   peso_atual: 'balanca', peso_desejado: 'meta', altura: 'altura', nivel_atividade: 'atividade', refeicoes_dia: 'talheres',
-  tipo_alimentacao: 'fibra', tempo_cozinhar: 'relogio', habilidade_culinaria: 'receita'
+  tipo_alimentacao: 'fibra', tempo_cozinhar: 'relogio', habilidade_culinaria: 'receita',
+  atividade_fisica: 'atividade', treino_dias: 'calendario', treino_horario: 'relogio', faz_cardio: 'passos',
+  caminhada_frequencia: 'passos', objetivo_academia: 'meta', objetivo_geral: 'meta'
 };
 
 const ESTADO: Record<string, string> = {
@@ -102,6 +119,7 @@ export default function MinhaConta() {
     const valores: Record<string, unknown> = {};
     for (const [codigo, campo] of Object.entries(perfil.campos)) {
       const v = form[codigo];
+      if (!campoVisivel(codigo, form) || v === undefined || v === null || v === '') continue;
       valores[codigo] = campo.tipo === 'numero' ? Number(String(v).replace(',', '.')) : v;
     }
     try {
@@ -164,11 +182,13 @@ export default function MinhaConta() {
             })}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            {(['nivel_atividade', 'refeicoes_dia', 'tipo_alimentacao', 'tempo_cozinhar', 'habilidade_culinaria'] as const).map((codigo) => {
+            {(['atividade_fisica', 'objetivo_academia', 'objetivo_geral', 'treino_dias', 'treino_horario', 'faz_cardio',
+              'caminhada_frequencia', 'nivel_atividade', 'refeicoes_dia', 'tipo_alimentacao', 'tempo_cozinhar', 'habilidade_culinaria'] as const).map((codigo) => {
               const campo = perfil.campos[codigo];
-              return campo && (
+              return campo && campoVisivel(codigo, form) && (
                 <label key={codigo} className="text-sm"><span className="flex items-center gap-1"><Icone nome={ICONE_CAMPO[codigo]} className="h-4 w-4" />{ROTULO[codigo]}</span>
                   <select value={String(form[codigo] ?? '')} onChange={(e) => setForm({ ...form, [codigo]: e.target.value })} className={entrada}>
+                    {(form[codigo] ?? '') === '' && <option value="">Selecione…</option>}
                     {campo.opcoes.map((o) => <option key={o.codigo} value={o.codigo}>{o.texto}</option>)}
                   </select>
                 </label>
@@ -192,7 +212,7 @@ export default function MinhaConta() {
               </div>
             </fieldset>
           )}
-          <p className="text-xs text-texto-2">Mudanças em peso, meta, atividade, refeições, dieta, restrições ou tempo refazem o plano alimentar.</p>
+          <p className="text-xs text-texto-2">Mudanças em peso, meta, atividade, objetivo, treino, refeições, dieta, restrições ou tempo refazem o plano alimentar.</p>
           <button type="submit" disabled={salvando}
             className="rounded-botao bg-primaria px-4 py-2 font-medium disabled:bg-superficie-alt disabled:text-texto-3">
             {salvando ? 'Salvando e refazendo o plano…' : 'Salvar alterações'}

@@ -73,6 +73,11 @@ interface Compras {
   semana: { grupo: string; itens: { alimento: string; gramas: number }[] }[];
 }
 
+const ESTRATEGIA: Record<string, string> = {
+  perda: 'Objetivo: perder peso', definicao: 'Objetivo: definição', recomposicao: 'Objetivo: ganhar massa mantendo o peso',
+  manutencao: 'Objetivo: manter o peso', ganho: 'Objetivo: ganhar peso'
+};
+
 // Cabeçalho das colunas (cor forte) e fundo das células (cor suave), por refeição.
 const COR_CABECALHO: Record<string, string> = {
   cafe: 'bg-primaria', lanche_manha: 'bg-secundaria', almoco: 'bg-secundaria', lanche: 'bg-destaque', jantar: 'bg-superficie-alt'
@@ -422,7 +427,12 @@ export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' 
       {navegacao}
       <section className="space-y-4 rounded-cartao bg-white p-4 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <TituloCartao icone="talheres">Seu plano alimentar</TituloCartao>
+          <div className="flex flex-wrap items-center gap-2">
+            <TituloCartao icone="talheres">Seu plano alimentar</TituloCartao>
+            {ESTRATEGIA[plano.metas.estrategia] && (
+              <span className="rounded-etiqueta bg-primaria-suave px-2.5 py-1 text-xs font-medium">{ESTRATEGIA[plano.metas.estrategia]}</span>
+            )}
+          </div>
           <button type="button" onClick={gerarNovo} disabled={gerando}
             className="rounded-botao border border-superficie-alt px-3 py-2 text-sm text-texto-2 hover:bg-trilha disabled:opacity-60">
             {gerando ? 'Gerando…' : 'Gerar novo plano'}

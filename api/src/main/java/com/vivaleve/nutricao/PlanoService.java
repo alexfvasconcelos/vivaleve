@@ -121,12 +121,15 @@ public class PlanoService {
                     "Precisamos das suas respostas do quiz para montar o plano.", HttpStatus.CONFLICT);
         }
         LocalDate hoje = hoje();
+        boolean academia = "academia".equals(r.path("atividade_fisica").asText());
         MotorMetas.Perfil perfil = new MotorMetas.Perfil(r.path("sexo_calculo").asText(),
                 Period.between(LocalDate.parse(r.path("data_nascimento").asText()), hoje).getYears(),
                 r.path("altura").asDouble(), r.path("peso_atual").asDouble(), r.path("peso_desejado").asDouble(),
-                r.path("nivel_atividade").asText());
+                nivelAtividade(r), objetivo(r), academia);
         MotorMetas.Metas metas = MotorMetas.calcular(perfil);
         int refeicoes = Integer.parseInt(r.path("refeicoes_dia").asText("4"));
+        Map<String, String> treino = academia
+                ? GeradorPlano.refeicoesTreino(r.path("treino_horario").asText(), refeicoes) : Map.of();
         GeradorPlano.Restricoes restricoes = restricoes(r);
         Map<String, Map<String, Object>> detalhes = new HashMap<>();
         List<GeradorPlano.Receita> receitas = receitas(detalhes);
@@ -140,7 +143,7 @@ public class PlanoService {
         boolean aprovado = true;
         for (int s = 1; s <= SEMANAS; s++) {
             GeradorPlano.Resultado resultado = GeradorPlano.gerar(metas, refeicoes, receitas, restricoes,
-                    usuarioId * 7919L + s * 104729L, anterior);
+                    usuarioId * 7919L + s * 104729L, anterior, treino);
             ValidadorPlano.Resultado validacao = ValidadorPlano.validar(resultado, metas, perfil.pesoKg(),
                     restricoes.alergenos(), alergenos);
             aprovado &= validacao.aprovado();
@@ -588,6 +591,33 @@ public class PlanoService {
         };
         return new GeradorPlano.Restricoes(alergenos, r.path("tipo_alimentacao").asText(), tempo,
                 "iniciante".equals(r.path("habilidade_culinaria").asText()));
+    }
+
+    // Objetivo do quiz v2 (por caminho); null nos perfis do quiz v1, que decidem pela meta de peso.
+    static String objetivo(JsonNode r) {
+        if (!r.has("atividade_fisica")) {
+            return null;
+        }
+        String o = r.path("academia".equals(r.path("atividade_fisica").asText()) ? "objetivo_academia" : "objetivo_geral").asText("");
+        return o.isEmpty() ? null : o;
+    }
+
+    // Nível de atividade (PROPOSTO, a validar): academia pelos dias de treino (+1 nível com cardio),
+    // caminhada pela frequência; quem não treina, pelo esforço do dia a dia; quiz v1 pela resposta direta.
+    static String nivelAtividade(JsonNode r) {
+        List<String> niveis = List.of("sedentario", "leve", "moderado", "intenso", "muito_intenso");
+        return switch (r.path("atividade_fisica").asText("")) {
+            case "academia" -> {
+                int n = switch (r.path("treino_dias").asText("")) {
+                    case "6_7" -> 3;
+                    case "4_5" -> 2;
+                    default -> 1;
+                };
+                yield niveis.get(Math.min(4, n + ("sim".equals(r.path("faz_cardio").asText()) ? 1 : 0)));
+            }
+            case "caminhada" -> "5_mais".equals(r.path("caminhada_frequencia").asText()) ? "moderado" : "leve";
+            default -> r.path("nivel_atividade").asText("sedentario");
+        };
     }
 
     public JsonNode perfil(Long usuarioId) {

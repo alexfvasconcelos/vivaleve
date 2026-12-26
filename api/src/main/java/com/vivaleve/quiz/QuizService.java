@@ -212,6 +212,16 @@ public class QuizService {
                     "Consentimento para dados de saude necessario", HttpStatus.CONFLICT);
         }
         JsonNode normalizado = validar(p, valor);
+        if ("peso_desejado".equals(codigo)) {
+            Map<String, JsonNode> respostas = respostas(s);
+            JsonNode ativ = respostas.get("atividade_fisica");
+            JsonNode obj = ativ == null ? null
+                    : respostas.get("academia".equals(ativ.asText()) ? "objetivo_academia" : "objetivo_geral");
+            JsonNode atual = respostas.get("peso_atual");
+            if (obj != null && atual != null) {
+                conferirMetaPeso(obj.asText(), atual.asDouble(), normalizado.asDouble());
+            }
+        }
         if ("data_nascimento".equals(codigo) && idade(LocalDate.parse(normalizado.asText())) < IDADE_MINIMA) {
             apagar(s.id());
             contar("encerrado_menor_idade");
@@ -230,6 +240,22 @@ public class QuizService {
         }
         jdbc.update("UPDATE quiz_sessao SET atualizado_em = ? WHERE id = ?", agora, s.id());
         return "ok";
+    }
+
+    // Peso desejado coerente com o objetivo escolhido (CHG-040). Tolerância de 3 kg para manter/recomposição.
+    public static void conferirMetaPeso(String objetivo, double atual, double desejado) {
+        String erro = switch (objetivo == null ? "" : objetivo) {
+            case "perder_peso" -> desejado >= atual ? "Para perder peso, o peso desejado deve ser menor que o atual." : null;
+            case "definir" -> desejado > atual ? "Para definir, o peso desejado deve ser igual ou menor que o atual." : null;
+            case "ganhar_peso" -> desejado <= atual ? "Para ganhar peso, o peso desejado deve ser maior que o atual." : null;
+            case "manter", "ganhar_massa" -> Math.abs(desejado - atual) > 3
+                    ? "Para o seu objetivo, o peso desejado deve ficar perto do atual (até 3 kg de diferença)." : null;
+            default -> null;
+        };
+        if (erro != null) {
+            throw new RegraNegocioException("META_INCOERENTE", erro + " Ajuste o peso ou volte e mude o objetivo.",
+                    HttpStatus.BAD_REQUEST);
+        }
     }
 
     JsonNode validar(Pergunta p, JsonNode valor) {

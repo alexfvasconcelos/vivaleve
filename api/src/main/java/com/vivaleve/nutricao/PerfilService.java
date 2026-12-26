@@ -22,7 +22,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PerfilService {
     static final List<String> EDITAVEIS = List.of("peso_atual", "peso_desejado", "altura", "nivel_atividade",
-            "refeicoes_dia", "tipo_alimentacao", "restricoes", "tempo_cozinhar", "habilidade_culinaria");
+            "refeicoes_dia", "tipo_alimentacao", "restricoes", "tempo_cozinhar", "habilidade_culinaria",
+            "atividade_fisica", "treino_dias", "treino_horario", "faz_cardio", "caminhada_frequencia",
+            "objetivo_academia", "objetivo_geral");
 
     private final JdbcTemplate jdbc;
     private final AesGcmCipher cifra;
@@ -57,7 +59,10 @@ public class PerfilService {
         Map<String, Object> saida = new LinkedHashMap<>();
         saida.put("nome", nomes.isEmpty() ? null : nomes.get(0));
         saida.put("valores", valores);
-        saida.put("campos", quiz.opcoes(versao(usuarioId), EDITAVEIS));
+        // Campos da versão do quiz respondida; os que só existem na versão atual (ex.: atividade física) vêm dela.
+        Map<String, Object> campos = new LinkedHashMap<>(quiz.opcoes(quiz.estrutura().versaoId(), EDITAVEIS));
+        campos.putAll(quiz.opcoes(versao(usuarioId), EDITAVEIS));
+        saida.put("campos", campos);
         return saida;
     }
 
@@ -75,10 +80,17 @@ public class PerfilService {
                 throw new RegraNegocioException("CAMPO_NAO_EDITAVEL", "Campo não pode ser alterado: " + e.getKey(),
                         HttpStatus.BAD_REQUEST);
             }
-            JsonNode valido = quiz.validarResposta(versao, e.getKey(), e.getValue());
+            long v = quiz.opcoes(versao, List.of(e.getKey())).isEmpty() ? quiz.estrutura().versaoId() : versao;
+            JsonNode valido = quiz.validarResposta(v, e.getKey(), e.getValue());
             if (!valido.equals(atual.get(e.getKey()))) {
                 novo.set(e.getKey(), valido);
                 mudouPlano = true;
+            }
+        }
+        if (mudouPlano) {
+            String objetivo = PlanoService.objetivo(novo);
+            if (objetivo != null) {
+                QuizService.conferirMetaPeso(objetivo, novo.path("peso_atual").asDouble(), novo.path("peso_desejado").asDouble());
             }
         }
         if (nome != null && !nome.isBlank()) {
