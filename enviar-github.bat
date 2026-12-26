@@ -3,12 +3,12 @@ setlocal
 
 REM ==============================================================
 REM  Envia o repositorio para o GitHub
-REM  Repositorio remoto: https://github.com/alexfvasconcelos/plansystem.git
+REM  Repositorio remoto: https://github.com/alexfvasconcelos/vivaleve.git
 REM ==============================================================
 
 cd /d "%~dp0"
 
-set REMOTE_URL=https://github.com/alexfvasconcelos/plansystem.git
+set REMOTE_URL=https://github.com/alexfvasconcelos/vivaleve.git
 
 echo.
 echo === Verificando repositorio Git ===
@@ -25,7 +25,7 @@ if errorlevel 1 goto :erro
 
 echo.
 echo === Criando commit ===
-git commit -m "Envio inicial do PlanSystem"
+git commit -m "Envio inicial do Vivaleve"
 if errorlevel 1 (
     echo Nenhuma alteracao para commitar ou commit ja existente. Continuando...
 )
