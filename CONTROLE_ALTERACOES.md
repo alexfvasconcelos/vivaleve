@@ -418,3 +418,7 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
 - A lista agrupa os itens em cartões por grupo, em duas colunas no desktop. Cada item mostra o nome curto, o detalhe da TACO e a quantidade em uma etiqueta (bebidas em ml). Tocar num item marca como comprado. Um contador e uma barra mostram "X de Y no carrinho".
 - As marcações ficam no localStorage do navegador, por semana. É uma conveniência pessoal e não vai para o servidor.
 - Teste no navegador: 18 de 18 ok.
+
+### CHG-037 — Nome curto preserva a forma do produto
+- Data: 2026-12-25
+- `nomeCurto` mantém formas que mudam a compra ou a medida: "Leite em pó" (antes aparecia só "Leite", e podia ser lido como leite líquido em ml), "Tomate (extrato)", "Atum (conserva em óleo)". Vale para a grade do plano e para a lista de compras.

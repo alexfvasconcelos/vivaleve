@@ -90,8 +90,12 @@ const COR_REFEICAO: Record<string, string> = {
 };
 
 // Nome do alimento sem os detalhes da TACO ("Arroz, tipo 1, cozido" → "Arroz").
+// Mantém a forma do produto quando ela muda o que se compra ou como se mede (ex.: "Leite em pó").
 function nomeCurto(nome: string) {
-  return nome.split(',')[0];
+  const [base, ...resto] = nome.split(',').map((x) => x.trim());
+  const forma = resto.find((x) => /^(pó|em pó|extrato|conserva em .*|desidratad[oa])$/i.test(x));
+  if (!forma) return base;
+  return /^pó$/i.test(forma) ? `${base} em pó` : `${base} (${forma})`;
 }
 
 // Peso total da refeição (vem da API; se faltar, soma os ingredientes).
@@ -303,7 +307,7 @@ export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' 
                   <ul className="space-y-1.5">
                     {g.itens.map((i) => {
                       const ok = comprados.has(i.alimento);
-                      const [nome, ...detalhe] = i.alimento.split(',');
+                      const nome = nomeCurto(i.alimento); const detalhe = i.alimento.split(',').slice(1);
                       return (
                         <li key={i.alimento}>
                           <button type="button" onClick={() => alternarComprado(i.alimento)} aria-pressed={ok}
