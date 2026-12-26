@@ -119,6 +119,8 @@ function gramasTexto(g: number) {
 export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' | 'compras' }) {
   const [plano, setPlano] = useState<Plano | null>(null);
   const [compras, setCompras] = useState<Compras | null>(null);
+  // Itens já comprados: só neste navegador, por semana (conveniência; não vai para o servidor).
+  const [comprados, setComprados] = useState<Set<string>>(new Set());
   const [dia, setDia] = useState(1);
   const [aberta, setAberta] = useState<string | null>(null);
   const [erro, setErro] = useState('');
@@ -149,6 +151,19 @@ export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' 
       requisitar<Compras>(`/app/plano/compras?semana=${plano.semanaExibida}`).then(setCompras).catch(() => undefined);
     }
   }, [visao, plano, compras]);
+
+  const chaveCompras = plano ? `vivaleve-compras-${plano.inicioSemana}` : '';
+  useEffect(() => {
+    if (!chaveCompras) return;
+    try { setComprados(new Set(JSON.parse(localStorage.getItem(chaveCompras) ?? '[]'))); } catch { setComprados(new Set()); }
+  }, [chaveCompras]);
+
+  function alternarComprado(alimento: string) {
+    const novo = new Set(comprados);
+    if (novo.has(alimento)) novo.delete(alimento); else novo.add(alimento);
+    setComprados(novo);
+    try { localStorage.setItem(chaveCompras, JSON.stringify([...novo])); } catch { /* sem armazenamento local */ }
+  }
 
   const receitasUnicas = useMemo(() => {
     const mapa = new Map<string, Item>();
@@ -259,26 +274,60 @@ export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' 
       <div className="space-y-4">
         {aviso}
         {navegacao}
-        <section className="space-y-4 rounded-cartao bg-white p-6">
-          <TituloCartao icone="carrinho" cor="bg-secundaria">Lista de compras da semana {plano.semanaExibida}</TituloCartao>
+        <section className="space-y-4 rounded-cartao bg-white p-4 md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <TituloCartao icone="carrinho">Lista de compras da semana {plano.semanaExibida}</TituloCartao>
+            {compras && (
+              <span className="rounded-etiqueta bg-trilha px-2.5 py-1 text-xs font-medium text-texto-2">
+                {compras.semana.reduce((t, g) => t + g.itens.filter((i) => comprados.has(i.alimento)).length, 0)} de {compras ? compras.semana.reduce((t, g) => t + g.itens.length, 0) : 0} no carrinho
+              </span>
+            )}
+          </div>
+          {compras && (
+            <div className="h-1.5 overflow-hidden rounded-full bg-trilha">
+              <div className="h-full rounded-full bg-primaria transition-all"
+                style={{ width: `${(100 * compras.semana.reduce((t, g) => t + g.itens.filter((i) => comprados.has(i.alimento)).length, 0)) / Math.max(1, compras ? compras.semana.reduce((t, g) => t + g.itens.length, 0) : 0)}%` }} />
+            </div>
+          )}
           {!compras ? (
             <p className="text-texto-2">Calculando…</p>
           ) : (
-            compras.semana.map((g) => (
-              <div key={g.grupo}>
-                <h3 className="mb-2 flex items-center gap-1 text-sm font-semibold text-texto-2"><Icone nome={ICONE_GRUPO(g.grupo)} className="h-4 w-4" />{g.grupo}</h3>
-                <ul className="divide-y divide-trilha">
-                  {g.itens.map((i) => (
-                    <li key={i.alimento} className="flex justify-between gap-4 py-2 text-sm">
-                      <span>{i.alimento}</span>
-                      <span className="shrink-0 font-medium">{gramasTexto(i.gramas)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
+            <div className="grid items-start gap-3 md:grid-cols-2">
+              {compras.semana.map((g) => (
+                <div key={g.grupo} className="rounded-cartao bg-trilha p-3">
+                  <h3 className="mb-2 flex items-center gap-2 px-1 text-sm font-semibold">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-botao bg-white text-texto-2"><Icone nome={ICONE_GRUPO(g.grupo)} className="h-4 w-4" /></span>
+                    {g.grupo.replace(/\s*\(.*\)$/, '')}
+                    <span className="ml-auto text-xs font-normal text-texto-3">{g.itens.length}</span>
+                  </h3>
+                  <ul className="space-y-1.5">
+                    {g.itens.map((i) => {
+                      const ok = comprados.has(i.alimento);
+                      const [nome, ...detalhe] = i.alimento.split(',');
+                      return (
+                        <li key={i.alimento}>
+                          <button type="button" onClick={() => alternarComprado(i.alimento)} aria-pressed={ok}
+                            className={`flex w-full items-center gap-3 rounded-botao bg-white px-3 py-2 text-left text-sm transition ${ok ? 'opacity-55' : 'hover:bg-superficie-alt/50'}`}>
+                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${ok ? 'border-primaria bg-primaria' : 'border-superficie-alt'}`}>
+                              {ok && <Icone nome="check" className="h-3.5 w-3.5" />}
+                            </span>
+                            <span className={`min-w-0 flex-1 ${ok ? 'line-through' : ''}`}>
+                              <span className="block font-medium leading-tight">{nome}</span>
+                              {detalhe.length > 0 && <span className="block truncate text-xs text-texto-2">{detalhe.join(',').trim()}</span>}
+                            </span>
+                            <span className="shrink-0 rounded-etiqueta bg-trilha px-2 py-0.5 text-xs font-semibold">
+                              {g.grupo.startsWith('Bebidas') ? `${i.gramas} ml` : gramasTexto(i.gramas)}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
           )}
-          <p className="text-xs text-texto-2">Quantidades somadas dos 7 dias do seu plano, em peso de alimento pronto ou cru, como indicado na receita.</p>
+          <p className="text-xs text-texto-2">Quantidades somadas dos 7 dias do seu plano, no peso indicado na receita (pronto ou cru). Toque num item para marcar como comprado.</p>
         </section>
       </div>
     );

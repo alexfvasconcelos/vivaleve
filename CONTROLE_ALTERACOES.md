@@ -412,3 +412,9 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
 - Data: 2026-12-25
 - As refeições do plano no Diário viraram cartões em duas colunas, com ícone na cor da refeição, um contador e uma barra "X de Y feitas". O sentimento passou a ser escolhido em botões em pílula (antes era um select), e o botão "Comi esta refeição" ocupa a largura do cartão. Refeições registradas aparecem em verde, com um check.
 - Teste no navegador: 16 verificações do desktop ok.
+
+### CHG-036 — Lista de compras em checklist
+- Data: 2026-12-25
+- A lista agrupa os itens em cartões por grupo, em duas colunas no desktop. Cada item mostra o nome curto, o detalhe da TACO e a quantidade em uma etiqueta (bebidas em ml). Tocar num item marca como comprado. Um contador e uma barra mostram "X de Y no carrinho".
+- As marcações ficam no localStorage do navegador, por semana. É uma conveniência pessoal e não vai para o servidor.
+- Teste no navegador: 18 de 18 ok.
