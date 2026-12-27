@@ -88,6 +88,24 @@ class AcompanhamentoTest {
     }
 
     @Test
+    void ritmoAguardaDuasSemanasDeRegistros() {
+        // como na tela: 18/12 a 25/12 = 7 dias
+        var r = Acompanhamento.ritmo("perda", List.of(m(7, 91.8, null), m(0, 91.2, null)), HOJE);
+        assertEquals("aguardando", r.situacao());
+        assertTrue(r.mensagem().startsWith("Faltam 7 dias"));
+    }
+
+    @Test
+    void ritmoDentroDoEsperadoEForaDoEsperado() {
+        var ok = Acompanhamento.ritmo("perda", List.of(m(14, 92.0, null), m(0, 91.2, null)), HOJE);
+        assertEquals("ok", ok.situacao());
+        assertTrue(ok.mensagem().contains("-0,4 kg por semana"));
+        var parado = Acompanhamento.ritmo("perda", List.of(m(14, 92.0, null), m(0, 92.1, null)), HOJE);
+        assertEquals("atencao", parado.situacao());
+        assertTrue(parado.mensagem().contains("-150 kcal"));
+    }
+
+    @Test
     void almocoEJantarRecebemProteinaMinima() {
         var metas = MotorMetas.calcular(new MotorMetas.Perfil("masculino", 30, 178, 74, 74, "moderado", "ganhar_massa", true));
         assertEquals(22.2, GeradorPlano.proteinaMinima("principal", metas), 0.1);

@@ -29,7 +29,10 @@ interface DadosProgresso {
   dias: DiaResumo[];
   metaKcal?: number;
   metaAguaMl?: number;
+  ritmo?: { situacao: 'ok' | 'atencao' | 'aguardando'; mensagem: string };
 }
+
+const COR_RITMO = { ok: 'bg-primaria-suave', atencao: 'bg-destaque-suave', aguardando: 'bg-trilha' };
 
 const MEDIDAS = [
   { campo: 'toraxCm', rotulo: 'Tórax' },
@@ -250,6 +253,9 @@ export default function Progresso() {
                 ))}
               </dl>
               <GraficoPeso pontos={dados.pontos} inicial={dados.pesoInicialKg} />
+              {dados.ritmo && (
+                <p className={`mt-3 rounded-botao p-3 text-sm ${COR_RITMO[dados.ritmo.situacao]}`}>{dados.ritmo.mensagem}</p>
+              )}
             </div>
           </div>
 

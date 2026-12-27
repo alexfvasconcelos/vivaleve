@@ -95,6 +95,34 @@ public final class Acompanhamento {
         return new Revisao(ajuste, alertas);
     }
 
+    // Resumo para a tela de Progresso: ritmo das últimas semanas e o que acontece no próximo plano.
+    // situacao: ok | atencao | aguardando.
+    public record Ritmo(String situacao, String mensagem) {}
+
+    public static Ritmo ritmo(String estrategia, List<Medida> medidas, LocalDate hoje) {
+        List<Medida> pesos = medidas.stream()
+                .filter(m -> m.pesoKg() != null && !m.data().isBefore(hoje.minusDays(JANELA_DIAS)) && !m.data().isAfter(hoje))
+                .sorted(Comparator.comparing(Medida::data)).toList();
+        if (pesos.isEmpty()) {
+            return new Ritmo("aguardando", "Registre seu peso pelo menos uma vez por semana para acompanharmos o ritmo.");
+        }
+        long dias = ChronoUnit.DAYS.between(pesos.get(0).data(), pesos.get(pesos.size() - 1).data());
+        if (pesos.size() < 2 || dias < MINIMO_DIAS) {
+            long faltam = MINIMO_DIAS - dias;
+            return new Ritmo("aguardando", "Faltam " + faltam + (faltam == 1 ? " dia" : " dias")
+                    + " de registros para avaliar o ritmo (precisamos de 2 semanas para separar a variação do dia a dia da tendência real).");
+        }
+        double kgSemana = (pesos.get(pesos.size() - 1).pesoKg() - pesos.get(0).pesoKg()) / dias * 7;
+        String texto = String.format("Ritmo das últimas semanas: %s%.1f kg por semana", kgSemana > 0 ? "+" : "", kgSemana)
+                .replace('.', ',');
+        Revisao r = avaliar(estrategia, medidas, hoje);
+        if (r.ajusteKcal() != 0) {
+            return new Ritmo("atencao", String.format("%s, fora do esperado para o seu objetivo. Ao gerar o próximo plano, as calorias serão ajustadas em %+d kcal.",
+                    texto, Math.round(r.ajusteKcal())));
+        }
+        return new Ritmo("ok", texto + (r.alertas().isEmpty() ? ", dentro do esperado para o seu objetivo." : ". " + r.alertas().get(0)));
+    }
+
     // Diferença da cintura entre a primeira e a última medição da janela (null sem duas medições).
     static Double variacaoCintura(List<Medida> medidas, LocalDate hoje) {
         List<Medida> c = medidas.stream()

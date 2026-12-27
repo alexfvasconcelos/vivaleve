@@ -266,6 +266,9 @@ public class DiarioService {
         Object metas = planos.planoDoDia(usuarioId, hoje()).get("metas");
         if (metas instanceof Map<?, ?> m && m.get("kcal") != null) {
             saida.put("metaKcal", m.get("kcal"));
+            if (m.get("estrategia") != null) {
+                saida.put("ritmo", Acompanhamento.ritmo((String) m.get("estrategia"), planos.medidas(usuarioId), hoje()));
+            }
         }
         double pesoAtual = pontos.isEmpty() ? (perfil == null ? 0 : perfil.path("peso_atual").asDouble())
                 : num(pontos.get(pontos.size() - 1).get("pesoKg"));
