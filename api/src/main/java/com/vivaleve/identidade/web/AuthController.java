@@ -107,6 +107,13 @@ public class AuthController {
                 "papeis", autorizacoes.papeisDoUsuario(id));
     }
 
+    public record TokenRequest(String token) {}
+
+    @PostMapping("/app/auth/ativar/email")
+    public Map<String, String> emailDaAtivacao(@RequestBody TokenRequest body) {
+        return Map.of("email", contas.emailDaAtivacao(body == null ? null : body.token()));
+    }
+
     @PostMapping("/app/auth/ativar")
     public ResponseEntity<Void> ativar(@RequestBody AtivacaoRequest body, HttpServletRequest request) {
         contas.ativar(body.token(), body.senha(), EnderecoCliente.obter(request));

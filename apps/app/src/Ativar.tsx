@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, requisitar } from './api';
 
 const botao =
@@ -11,6 +11,21 @@ export default function Ativar() {
   const [confirmacao, setConfirmacao] = useState('');
   const [erro, setErro] = useState('');
   const [pronto, setPronto] = useState(false);
+  const [email, setEmail] = useState('');
+
+  // O e-mail da compra é o usuário de acesso; mostramos para a pessoa saber com o que vai entrar.
+  useEffect(() => {
+    if (!token) return;
+    requisitar<{ email: string }>('/app/auth/ativar/email', 'POST', { token })
+      .then((r) => setEmail(r.email))
+      .catch(() => setEmail(''));
+  }, [token]);
+
+  const usuario = email && (
+    <p className="rounded-botao bg-primaria-suave p-3 text-sm">
+      Seu usuário é o seu e-mail: <strong className="break-all">{email}</strong>
+    </p>
+  );
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
@@ -34,6 +49,8 @@ export default function Ativar() {
         {pronto ? (
           <section className="space-y-4 rounded-cartao bg-white p-6 text-center">
             <h2 className="text-xl font-semibold">Senha criada!</h2>
+            {usuario}
+            <p className="text-sm text-texto-2">Para entrar, use o seu e-mail e a senha que você acabou de criar.</p>
             <a className={`${botao} block`} href="/entrar">
               Entrar no Vivaleve
             </a>
@@ -41,7 +58,8 @@ export default function Ativar() {
         ) : (
           <form onSubmit={enviar} className="space-y-4 rounded-cartao bg-white p-6">
             <h2 className="text-xl font-semibold">Crie sua senha</h2>
-            <p className="text-sm text-texto-2">Use pelo menos 12 caracteres. Frases longas são uma boa escolha.</p>
+            {usuario}
+            <p className="text-sm text-texto-2">Use pelo menos 4 caracteres.</p>
             <input
               className="w-full rounded-botao border border-superficie-alt px-4 py-3"
               type="password"
@@ -59,7 +77,7 @@ export default function Ativar() {
               onChange={(e) => setConfirmacao(e.target.value)}
             />
             {erro && <p className="rounded-botao bg-destaque-suave p-3 text-sm">{erro}</p>}
-            <button type="submit" className={botao} disabled={!token || senha.length < 12}>
+            <button type="submit" className={botao} disabled={!token || senha.length < 4}>
               Criar senha
             </button>
           </form>

@@ -21,6 +21,15 @@ public final class ValidacaoIdentidade {
         return normalizado;
     }
 
+    // Assinante (app): mínimo de 4 caracteres, por decisão do produto (CHG-044). A equipe continua com 12.
+    public static String validarSenhaAssinante(String senha) {
+        if (senha == null || senha.length() < 4 || senha.length() > 128) {
+            throw new RegraNegocioException("DADOS_INVALIDOS",
+                    "Senha deve ter entre 4 e 128 caracteres", HttpStatus.BAD_REQUEST);
+        }
+        return senha;
+    }
+
     public static String validarSenha(String senha) {
         if (senha == null || senha.length() < 12 || senha.length() > 128) {
             throw new RegraNegocioException("DADOS_INVALIDOS",

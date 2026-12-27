@@ -496,3 +496,8 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
   - **Ficam todas as respostas que o plano usa**, mais as duas frases de identificação e a maior dificuldade.
 - **Entrada.** Quem abre a raiz com sessão ativa vai direto à área do assinante. O botão "Entrar" fica no topo do quiz. No pagamento, um e-mail que já assina recebe o atalho "Entrar na minha conta".
 - **Testes.** `mvnw test`: 53 ok. `testar_objetivos.py`: 13 de 13 ok.
+
+## CHG-044 — Senha do assinante com 4 caracteres e usuário visível na ativação
+
+- **Senha do assinante.** O mínimo cai de 12 para 4 caracteres, na ativação e na recuperação de senha (`ValidacaoIdentidade.validarSenhaAssinante`). Foi decisão do produto. A equipe do painel continua com 12.
+- **Usuário na ativação.** A tela "Crie sua senha" mostra "Seu usuário é o seu e-mail: …". O e-mail vem de `POST /app/auth/ativar/email`, que só responde com um token de ativação válido e ainda não usado.

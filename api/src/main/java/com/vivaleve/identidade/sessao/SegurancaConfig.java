@@ -93,7 +93,7 @@ public class SegurancaConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/actuator/health", "/app/auth/csrf", "/app/auth/login",
-                                "/app/auth/ativar", "/app/auth/recuperar-senha/**",
+                                "/app/auth/ativar", "/app/auth/ativar/email", "/app/auth/recuperar-senha/**",
                                 "/app/consentimentos/versao-atual", "/app/consentimentos", "/app/quiz/**", "/app/oferta/**",
                                 "/app/checkout", "/app/checkout/status", "/app/checkout/simular-confirmacao",
                                 "/webhooks/asaas").permitAll()

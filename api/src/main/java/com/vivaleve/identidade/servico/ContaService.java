@@ -98,9 +98,21 @@ public class ContaService {
         return new ContaCriada(usuario.getPublicId(), tokenTexto);
     }
 
+    // E-mail da conta de um token de ativação ainda válido: a tela mostra que ele é o usuário de acesso.
+    @Transactional(readOnly = true)
+    public String emailDaAtivacao(String token) {
+        return tokens.findByTokenHash(digester.hash(token == null ? "" : token))
+                .filter(t -> "ativacao".equals(t.getTipo()) && t.getUsadoEm() == null
+                        && t.getExpiraEm().isAfter(relogio.instant()))
+                .flatMap(t -> usuarios.findById(t.getUsuarioId()))
+                .map(Usuario::getEmail)
+                .orElseThrow(() -> new RegraNegocioException("TOKEN_INVALIDO", "Token invalido ou expirado",
+                        HttpStatus.BAD_REQUEST));
+    }
+
     @Transactional
     public void ativar(String token, String senha, String ip) {
-        ValidacaoIdentidade.validarSenha(senha);
+        ValidacaoIdentidade.validarSenhaAssinante(senha);
         Instant agora = relogio.instant();
         TokenConta registro = tokens.findByTokenHash(digester.hash(token))
                 .orElseThrow(() -> new RegraNegocioException("TOKEN_INVALIDO",
@@ -133,7 +145,7 @@ public class ContaService {
 
     @Transactional
     public void redefinirSenha(String token, String novaSenha, String ip) {
-        ValidacaoIdentidade.validarSenha(novaSenha);
+        ValidacaoIdentidade.validarSenhaAssinante(novaSenha);
         Instant agora = relogio.instant();
         TokenConta registro = tokens.findByTokenHash(digester.hash(token))
                 .orElseThrow(() -> new RegraNegocioException("TOKEN_INVALIDO",
