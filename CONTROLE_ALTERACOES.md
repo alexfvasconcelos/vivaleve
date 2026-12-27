@@ -485,3 +485,14 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
 
   A escolha também favorece receitas com mais fibra.
 - **Testes.** `mvnw test`: 51 ok, com 12 novos em `AcompanhamentoTest`. `testar_objetivos.py`: 13 de 13 ok.
+
+## CHG-043 — Quiz enxuto (versão 3) e entrada do assinante
+
+- **Quiz versão 3 (V14).** Passa de 37 para 18 perguntas para quem não treina, e de 40 para 20 para quem faz academia. A versão 2 fica preservada, com as respostas já gravadas.
+  - **Saem as perguntas invasivas:** fatores do ganho de peso (divórcio, finanças), melhor forma da vida, escadas.
+  - **Saem as repetidas:** corpo atual e objetivo, variação do peso, rotina de trabalho, dia típico, energia, hábitos, vontades, onde come, o que come, acompanha calorias.
+  - **Saem as que prometiam o que o plano não entrega:** culinárias, pratos, evento e data. Low carb e mediterrânea saem do tipo de alimentação.
+  - **Nova ordem:** atividade e objetivo primeiro; peso e altura logo depois das preferências.
+  - **Ficam todas as respostas que o plano usa**, mais as duas frases de identificação e a maior dificuldade.
+- **Entrada.** Quem abre a raiz com sessão ativa vai direto à área do assinante. O botão "Entrar" fica no topo do quiz. No pagamento, um e-mail que já assina recebe o atalho "Entrar na minha conta".
+- **Testes.** `mvnw test`: 53 ok. `testar_objetivos.py`: 13 de 13 ok.
