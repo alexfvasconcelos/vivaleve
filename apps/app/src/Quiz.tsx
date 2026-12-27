@@ -104,7 +104,13 @@ export default function Quiz() {
     <main className="min-h-screen bg-fundo px-4 py-8 text-texto">
       <div className="mx-auto max-w-md space-y-6">
         <header className="space-y-3">
-          <h1 className="text-center text-2xl font-semibold">Vivaleve</h1>
+          {/* Quem já assina chega pelo mesmo link da campanha: "Entrar" fica visível no topo. */}
+          <div className="flex items-center justify-between">
+            <h1 className="text-2xl font-semibold">Vivaleve</h1>
+            <a className="rounded-botao border border-primaria px-4 py-1.5 text-sm font-semibold text-primaria" href="/entrar">
+              Entrar
+            </a>
+          </div>
           {estado?.estado === 'em_andamento' && !menor && (
             <div className="h-2 w-full overflow-hidden rounded-full bg-superficie">
               {/* Nas perguntas de saúde (peso, hábitos difíceis) o progresso fica em tom brando. */}
@@ -114,9 +120,6 @@ export default function Quiz() {
               />
             </div>
           )}
-          <p className="text-center text-sm text-texto-2">
-            Já é assinante? <a className="underline" href="/entrar">Entrar</a>
-          </p>
         </header>
 
         {erro && <p className="rounded-botao bg-destaque-suave p-3 text-sm text-texto">{erro}</p>}

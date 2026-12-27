@@ -43,6 +43,7 @@ export default function Checkout({
   const [cpf, setCpf] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
+  const [jaAssinante, setJaAssinante] = useState(false);
   const [status, setStatus] = useState<StatusCheckout | null>(null);
 
   useEffect(() => {
@@ -60,12 +61,14 @@ export default function Checkout({
   async function iniciar(evento: FormEvent) {
     evento.preventDefault();
     setErro('');
+    setJaAssinante(false);
     setEnviando(true);
     try {
       const r = await requisitar<StatusCheckout>('/app/checkout', 'POST', { plano, nome, email, cpf });
       setStatus(r);
       if (r.linkPagamento) window.open(r.linkPagamento, '_blank', 'noopener');
     } catch (ex) {
+      setJaAssinante(ex instanceof ApiError && ex.codigo === 'JA_ASSINANTE');
       setErro(ex instanceof ApiError ? ex.message : 'Nao foi possivel iniciar o pagamento');
     } finally {
       setEnviando(false);
@@ -165,7 +168,16 @@ export default function Checkout({
         />
         <span className="mt-1 block text-xs text-texto-2">Exigido para emitir a cobrança. Fica protegido com criptografia.</span>
       </label>
-      {erro && <p className="rounded-botao bg-destaque-suave p-3 text-sm">{erro}</p>}
+      {erro && (
+        <p className="rounded-botao bg-destaque-suave p-3 text-sm">
+          {erro}
+          {jaAssinante && (
+            <a className="mt-2 block font-semibold underline" href="/entrar">
+              Entrar na minha conta
+            </a>
+          )}
+        </p>
+      )}
       <button type="submit" className={botao} disabled={enviando || cpf.replace(/\D/g, '').length !== 11}>
         {enviando ? 'Preparando o pagamento…' : 'Ir para o pagamento'}
       </button>
