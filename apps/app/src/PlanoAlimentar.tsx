@@ -381,13 +381,14 @@ export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' 
             <span className="rounded-etiqueta bg-trilha px-2.5 py-1 text-xs font-medium text-texto-2">{receitasUnicas.length} receitas</span>
           </div>
           <p className="text-sm text-texto-2">Todas as receitas do seu cardápio desta semana, com os valores de <strong className="text-texto">1 porção</strong>. No Plano alimentar, a quantidade de cada dia já vem ajustada à sua meta. Toque numa receita para ver os ingredientes e o modo de preparo.</p>
-          <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-flow-row-dense items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {receitasUnicas.map((it) => {
               const onde = ocorrencias.get(it.receita) ?? [];
               const ativo = aberta === it.receita;
               return (
-                <button key={it.receita} type="button" onClick={() => setAberta(ativo ? null : it.receita)}
-                  className={`flex flex-col gap-3 rounded-cartao p-4 text-left transition ${ativo ? 'bg-primaria-suave ring-2 ring-primaria' : 'bg-trilha hover:bg-superficie-alt/70'}`}>
+                <Fragment key={it.receita}>
+                <button type="button" onClick={() => setAberta(ativo ? null : it.receita)}
+                  className={`flex flex-col gap-3 rounded-cartao p-4 text-left transition ${ativo ? 'bg-white ring-2 ring-primaria' : 'bg-trilha hover:bg-superficie-alt/70'}`}>
                   <div className="flex items-start gap-3">
                     <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-botao ${COR_CABECALHO[it.refeicao] ?? 'bg-white'}`}>
                       <Icone nome={ICONE_REFEICAO[it.refeicao] ?? 'talheres'} className="h-5 w-5" />
@@ -410,13 +411,17 @@ export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' 
                     {onde.map((o) => `${o.nomeRefeicao} de ${diaSemana(o.data)} ${dataCurta(o.data)}`).join(' · ')}
                   </p>
                 </button>
+                {/* Detalhe logo abaixo da linha do cartão: o "dense" deixa os vizinhos completarem a linha antes */}
+                {ativo && aberto && (
+                  <div className="col-span-full scroll-mt-4" ref={(el) => el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })}>
+                    <CartaoReceita item={aberto} aberta aoAlternar={() => setAberta(null)} />
+                  </div>
+                )}
+                </Fragment>
               );
             })}
           </div>
         </section>
-        {aberto && (
-          <CartaoReceita item={aberto} aberta aoAlternar={() => setAberta(null)} />
-        )}
       </div>
     );
   }
