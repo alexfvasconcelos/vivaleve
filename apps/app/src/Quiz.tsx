@@ -113,7 +113,7 @@ export default function Quiz() {
           {/* Quem já assina chega pelo mesmo link da campanha: "Entrar" fica visível no topo. */}
           <div className="flex items-center justify-between">
             <h1 className="text-2xl font-semibold">Vivaleve</h1>
-            <a className="rounded-botao border border-primaria px-4 py-1.5 text-sm font-semibold text-primaria" href="/entrar">
+            <a className="rounded-botao border-2 border-primaria bg-white px-4 py-1.5 text-sm font-semibold text-texto" href="/entrar">
               Entrar
             </a>
           </div>
@@ -522,6 +522,32 @@ function ConsentimentoSaude({ aoResponder }: { aoResponder: (aceito: boolean) =>
   );
 }
 
+// IMC explicado em linguagem simples, com a faixa da OMS e sem tom de julgamento.
+function faixaImc(imc: number) {
+  if (imc < 18.5) return 'abaixo da faixa considerada saudável (18,5 a 24,9)';
+  if (imc < 25) return 'dentro da faixa considerada saudável (18,5 a 24,9)';
+  if (imc < 30) return 'um pouco acima da faixa considerada saudável (18,5 a 24,9)';
+  return 'acima da faixa considerada saudável (18,5 a 24,9)';
+}
+
+function ExplicacaoImc({ imc }: { imc: number }) {
+  return (
+    <div className="space-y-2 rounded-botao bg-white p-4 text-sm text-texto-2">
+      <p className="text-center text-base text-texto">
+        Seu IMC atual: <strong>{String(imc).replace('.', ',')}</strong>
+      </p>
+      <p>
+        O IMC (Índice de Massa Corporal) é uma conta simples: seu peso dividido pela sua altura ao quadrado. É a
+        referência usada pela Organização Mundial da Saúde para saber se o peso está adequado para a altura.
+      </p>
+      <p>
+        O seu está {faixaImc(imc)}. Ele é só um ponto de partida: não mede músculos nem gordura, e o seu plano usa
+        também idade, rotina e atividade física para calcular calorias e proteínas.
+      </p>
+    </div>
+  );
+}
+
 function Email({
   imc,
   leadRegistrado,
@@ -545,9 +571,7 @@ function Email({
       <h2 className="text-center text-2xl font-semibold leading-snug">
         Digite seu e-mail para receber seu plano alimentar personalizado
       </h2>
-      {imc != null && (
-        <p className="text-center text-texto-2">Seu IMC atual: {String(imc).replace('.', ',')}</p>
-      )}
+      {imc != null && <ExplicacaoImc imc={imc} />}
       <input
         className="w-full rounded-botao bg-white px-4 py-3 outline-none"
         type="email"
