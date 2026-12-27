@@ -48,6 +48,7 @@ export default function Quiz() {
   const [estado, setEstado] = useState<EstadoQuiz | null>(null);
   const [menor, setMenor] = useState(false);
   const [erro, setErro] = useState('');
+  const [incentivosVistos, setIncentivosVistos] = useState<string[]>([]);
 
   useEffect(() => {
     (async () => {
@@ -87,6 +88,7 @@ export default function Quiz() {
     } else if (r) {
       setEstado(r);
     }
+    return Boolean(r);
   }
 
   async function recomecar() {
@@ -99,6 +101,10 @@ export default function Quiz() {
   const atual = perguntas.find((p) => p.codigo === estado?.proxima);
   const indice = atual ? perguntas.indexOf(atual) : perguntas.length;
   const progresso = perguntas.length ? Math.round((indice / perguntas.length) * 100) : 0;
+  const respostas = estado?.respostas ?? {};
+  const incentivo = atual && !incentivosVistos.includes(atual.codigo) ? textoIncentivo(atual.codigo, respostas) : null;
+  // Altura e peso atual na mesma tela, quando o peso é a próxima pergunta.
+  const pesoJunto = atual?.codigo === 'altura' ? perguntas.find((p) => p.codigo === 'peso_atual') : undefined;
 
   return (
     <main className="min-h-screen bg-fundo px-4 py-8 text-texto">
@@ -167,6 +173,17 @@ export default function Quiz() {
               if (r) setEstado(r);
             }}
           />
+        ) : atual && incentivo ? (
+          <Incentivo texto={incentivo} aoContinuar={() => setIncentivosVistos((v) => [...v, atual.codigo])} />
+        ) : atual && pesoJunto ? (
+          <AlturaPeso
+            altura={atual}
+            peso={pesoJunto}
+            valores={respostas}
+            aoResponder={async (altura, peso) => {
+              if (await responder(atual.codigo, altura)) await responder(pesoJunto.codigo, peso);
+            }}
+          />
         ) : atual ? (
           <PerguntaTela
             key={atual.codigo}
@@ -178,6 +195,101 @@ export default function Quiz() {
         ) : null}
       </div>
     </main>
+  );
+}
+
+// Frases de incentivo entre os blocos, antes de certas perguntas (aparecem uma vez por visita).
+function textoIncentivo(codigo: string, r: Record<string, unknown>): string | null {
+  const objetivo = r.objetivo_geral ?? r.objetivo_academia;
+  if (codigo === 'sexo_calculo') {
+    switch (objetivo) {
+      case 'perder_peso':
+        return 'Ótimo objetivo! Vamos montar um plano para emagrecer comendo comida de verdade, sem passar fome.';
+      case 'definir':
+        return 'Boa escolha! Para definir, o plano prioriza proteína para preservar os músculos enquanto a gordura vai embora.';
+      case 'ganhar_massa':
+        return 'Ótimo! Ganhar massa e perder gordura ao mesmo tempo pede proteína certa em cada refeição, e é isso que vamos montar.';
+      case 'ganhar_peso':
+        return 'Combinado! Vamos montar um plano para ganhar peso de forma saudável, com refeições práticas e nutritivas.';
+      default:
+        return 'Combinado! Vamos montar uma alimentação equilibrada que caiba na sua rotina.';
+    }
+  }
+  if (codigo === 'refeicoes_dia') {
+    return 'Agora vamos falar da sua rotina na cozinha. O plano vai caber no seu tempo e no seu jeito de comer.';
+  }
+  if (codigo === 'altura') {
+    const fome = Number(r.afirmacao_fome ?? 0);
+    const dietas = Number(r.afirmacao_dietas ?? 0);
+    if (fome >= 4) {
+      return 'Isso é muito mais comum do que parece. Por isso o seu plano prioriza saciedade: proteína e fibra em todas as refeições.';
+    }
+    if (dietas >= 4) {
+      return 'Dietas muito restritivas costumam não durar. O seu plano vai no seu ritmo, com acompanhamento a cada 3 semanas.';
+    }
+    return 'Falta pouco! Agora só algumas medidas para calcularmos suas calorias e proteínas.';
+  }
+  return null;
+}
+
+function Incentivo({ texto, aoContinuar }: { texto: string; aoContinuar: () => void }) {
+  return (
+    <section className="space-y-6 rounded-cartao bg-white p-6 text-center">
+      <p className="text-lg leading-relaxed">{texto}</p>
+      <button type="button" className={botao} onClick={aoContinuar}>
+        Continuar
+      </button>
+    </section>
+  );
+}
+
+function AlturaPeso({
+  altura,
+  peso,
+  valores,
+  aoResponder
+}: {
+  altura: Pergunta;
+  peso: Pergunta;
+  valores: Record<string, unknown>;
+  aoResponder: (altura: number, peso: number) => void;
+}) {
+  const [a, setA] = useState(valores.altura == null ? '' : String(valores.altura));
+  const [p, setP] = useState(valores.peso_atual == null ? '' : String(valores.peso_atual));
+  const numero = (t: string) => Number(t.replace(',', '.'));
+  const campo = (pergunta: Pergunta, valor: string, mudar: (v: string) => void) => (
+    <label className="block space-y-1">
+      <span className="text-sm font-medium text-texto-2">{pergunta.texto}</span>
+      <span className="flex items-center gap-2 rounded-botao bg-white px-4">
+        <input
+          className="w-full bg-transparent py-3 outline-none"
+          type="text"
+          inputMode="decimal"
+          value={valor}
+          onChange={(e) => mudar(e.target.value)}
+          placeholder={pergunta.minimo != null ? `${pergunta.minimo} a ${pergunta.maximo}` : undefined}
+        />
+        {pergunta.unidade && <span className="text-texto-2">{pergunta.unidade}</span>}
+      </span>
+    </label>
+  );
+
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        aoResponder(numero(a), numero(p));
+      }}
+    >
+      <p className="text-center text-sm font-medium text-texto-2">{altura.bloco}</p>
+      <h2 className="text-center text-2xl font-semibold leading-snug">Sua altura e seu peso atual</h2>
+      {campo(altura, a, setA)}
+      {campo(peso, p, setP)}
+      <button type="submit" className={botao} disabled={a === '' || p === ''}>
+        Continuar
+      </button>
+    </form>
   );
 }
 
