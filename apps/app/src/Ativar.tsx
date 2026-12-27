@@ -59,7 +59,7 @@ export default function Ativar() {
           <form onSubmit={enviar} className="space-y-4 rounded-cartao bg-white p-6">
             <h2 className="text-xl font-semibold">Crie sua senha</h2>
             {usuario}
-            <p className="text-sm text-texto-2">Use pelo menos 4 caracteres.</p>
+            <p className="text-sm text-texto-2">Use pelo menos 6 caracteres.</p>
             <input
               className="w-full rounded-botao border border-superficie-alt px-4 py-3"
               type="password"
@@ -77,7 +77,7 @@ export default function Ativar() {
               onChange={(e) => setConfirmacao(e.target.value)}
             />
             {erro && <p className="rounded-botao bg-destaque-suave p-3 text-sm">{erro}</p>}
-            <button type="submit" className={botao} disabled={!token || senha.length < 4}>
+            <button type="submit" className={botao} disabled={!token || senha.length < 6}>
               Criar senha
             </button>
           </form>
