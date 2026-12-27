@@ -499,5 +499,5 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
 
 ## CHG-044 — Senha do assinante com 4 caracteres e usuário visível na ativação
 
-- **Senha do assinante.** O mínimo cai de 12 para 6 caracteres, na ativação e na recuperação de senha (`ValidacaoIdentidade.validarSenhaAssinante`). Foi decisão do produto. A equipe do painel continua com 12.
+- **Senha do assinante.** O mínimo cai de 12 para 6 caracteres, na ativação e na recuperação de senha (`ValidacaoIdentidade.validarSenhaAssinante`). Foi decisão do produto. A equipe do painel também passa a 6, protegida pela verificação em duas etapas.
 - **Usuário na ativação.** A tela "Crie sua senha" mostra "Seu usuário é o seu e-mail: …". O e-mail vem de `POST /app/auth/ativar/email`, que só responde com um token de ativação válido e ainda não usado.
