@@ -45,6 +45,7 @@ interface Plano {
   aviso: string;
   metas: { kcal: number; proteinaG: number; gorduraG: number; carboidratoG: number; estrategia: string };
   observacoes: string[];
+  revisar?: boolean;
   validacao: { aprovado: boolean; erros: string[]; alertas: string[] };
   dias: Dia[];
   inicio: string;
@@ -235,8 +236,17 @@ export default function PlanoAlimentar({ visao }: { visao: 'plano' | 'receitas' 
   if (erro) return <p className="rounded-cartao bg-destaque-suave p-4">{erro}</p>;
   if (!plano) return <p className="rounded-cartao bg-white p-6 text-texto-2">Montando seu plano…</p>;
 
-  const aviso = plano.aviso && (
-    <p className="rounded-botao border border-dashed border-texto-3 bg-white p-3 text-sm text-texto-2">{plano.aviso}</p>
+  const aviso = (plano.aviso || plano.revisar) && (
+    <>
+      {plano.aviso && <p className="rounded-botao border border-dashed border-texto-3 bg-white p-3 text-sm text-texto-2">{plano.aviso}</p>}
+      {plano.revisar && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-botao bg-destaque-suave p-3 text-sm">
+          <p><strong>Hora da revisão:</strong> seu plano tem 3 semanas. Registre peso e cintura em Progresso e gere um novo plano: as metas serão ajustadas pela sua evolução.</p>
+          <button type="button" onClick={gerarNovo} disabled={gerando}
+            className="rounded-botao bg-primaria px-3 py-2 font-medium disabled:opacity-60">{gerando ? 'Gerando…' : 'Gerar novo plano'}</button>
+        </div>
+      )}
+    </>
   );
 
   if (plano.estado === 'revisao_necessaria') {

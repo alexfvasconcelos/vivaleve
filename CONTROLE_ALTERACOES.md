@@ -448,3 +448,40 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
 - **Plano.** Uma etiqueta mostra o objetivo, por exemplo "Objetivo: ganhar massa mantendo o peso".
 - **Testes.** `mvnw test`: 39 ok, com 4 novos no motor. Teste de API `testar_objetivos.py`: 13 de 13 ok, cobrindo os três caminhos do quiz, recomposição a 74 kg (P 148 g, pré-treino no lanche e pós-treino no jantar), manutenção (P 118 g), recusas por incoerência e trocas em Minha conta.
 - **Pendente.** Receitas novas ricas em proteína, que dependem de validação. Validação dos percentuais pelo nutricionista.
+
+### CHG-041 — Revisão nutricional das receitas
+- Data: 2026-12-27
+- **Migração V12.** Mais proteína no café da manhã: pão, tapioca e cuscuz passam de 1 para 2 ovos. Frango com açafrão em porção maior. Azeite nos grelhados e nas saladas. Quibebe refeito com abóbora e carne moída. Pão de queijo inativado. Modos de preparo genéricos reescritos. 30 receitas novas: peixes, porco, peru, músculo, lagarto, fígado, camarão, ricota, tofu e leguminosas. Todas usam só alimentos da TACO.
+- **Migração V13.** Azeites e óleos marcados com macros completos. Na TACO, proteína e carboidrato são "não aplicável", e a importação os deixava de fora; por isso, o gerador descartava as receitas com azeite.
+- Resultado: 70 receitas ativas, todas com macros completos. Pendente de validação por nutricionista.
+
+### CHG-042 — Motor: peso ajustado, metas pelo último peso, proteína por refeição e acompanhamento
+- Data: 2026-12-27
+- **Regras `proposta-2026-12-27`, pendentes de validação por nutricionista.**
+- **Peso de referência (`MotorMetas.pesoReferencia`).** Com IMC acima de 30, proteína e gordura usam o peso ajustado: peso do IMC 25 mais 25% do excesso. Exemplo: 120 kg com 1,70 m passa de 192 g para 135 g de proteína. O validador passa a usar o mesmo peso.
+- **Carboidrato para quem treina.** Pelo menos 3 g/kg (ISSN). Quando falta, a gordura desce até 20% das calorias.
+- **Metas pelo último peso (`PlanoService.medidas`).** Ao gerar um plano, o peso usado é o último registrado em Progresso. O peso do quiz vale apenas até a primeira pesagem.
+- **Acompanhamento (`Acompanhamento.avaliar`).** Tendência das medições dos últimos 21 dias, exigindo ao menos 14 dias entre a primeira e a última:
+
+| Estratégia | Situação | Ajuste |
+|---|---|---|
+| Perda | perdendo mais de 1% por semana | +150 kcal |
+| Perda | peso parado | −150 kcal |
+| Definição | perdendo mais de 0,75% por semana | +150 kcal |
+| Definição | peso subindo | −100 kcal |
+| Recomposição | peso e cintura subindo | −100 kcal |
+| Recomposição | peso caindo | +150 kcal |
+| Recomposição | cintura caindo com peso estável | aviso de que está no rumo, sem ajuste |
+| Ganho | menos de 0,5% ao mês | +150 kcal |
+| Ganho | mais de 1% ao mês | −100 kcal |
+| Manutenção | variação acima de 0,5% por semana | ±100 kcal |
+
+  O piso calórico continua valendo. Os alertas aparecem nas observações do plano.
+- **Revisão a cada 3 semanas.** Na tela do plano aparece "Hora da revisão", com o botão "Gerar novo plano" (`revisar` na API).
+- **Proteína por refeição (`GeradorPlano.proteinaMinima`).** Mínimos por refeição, com penalidade para a receita que fica abaixo:
+  - almoço e jantar: 0,3 g/kg do peso de referência, entre 20 e 40 g;
+  - café da manhã: 15 g;
+  - lanches: 8 g.
+
+  A escolha também favorece receitas com mais fibra.
+- **Testes.** `mvnw test`: 51 ok, com 12 novos em `AcompanhamentoTest`. `testar_objetivos.py`: 13 de 13 ok.

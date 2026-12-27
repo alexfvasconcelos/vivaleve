@@ -122,10 +122,17 @@ public class PlanoService {
         }
         LocalDate hoje = hoje();
         boolean academia = "academia".equals(r.path("atividade_fisica").asText());
-        MotorMetas.Perfil perfil = new MotorMetas.Perfil(r.path("sexo_calculo").asText(),
-                Period.between(LocalDate.parse(r.path("data_nascimento").asText()), hoje).getYears(),
-                r.path("altura").asDouble(), r.path("peso_atual").asDouble(), r.path("peso_desejado").asDouble(),
+        int idade = Period.between(LocalDate.parse(r.path("data_nascimento").asText()), hoje).getYears();
+        // Metas pelo último peso registrado no Progresso (o do quiz só vale até a primeira pesagem).
+        List<Acompanhamento.Medida> medidas = medidas(usuarioId);
+        double peso = medidas.stream().filter(m -> m.pesoKg() != null).reduce((a, b) -> b)
+                .map(Acompanhamento.Medida::pesoKg).orElse(r.path("peso_atual").asDouble());
+        MotorMetas.Perfil base = new MotorMetas.Perfil(r.path("sexo_calculo").asText(), idade,
+                r.path("altura").asDouble(), peso, r.path("peso_desejado").asDouble(),
                 nivelAtividade(r), objetivo(r), academia);
+        Acompanhamento.Revisao revisao = Acompanhamento.avaliar(MotorMetas.calcular(base).estrategia(), medidas, hoje);
+        MotorMetas.Perfil perfil = new MotorMetas.Perfil(base.sexo(), idade, base.alturaCm(), peso, base.metaKg(),
+                base.atividade(), base.objetivo(), academia, revisao.ajusteKcal());
         MotorMetas.Metas metas = MotorMetas.calcular(perfil);
         int refeicoes = Integer.parseInt(r.path("refeicoes_dia").asText("4"));
         Map<String, String> treino = academia
@@ -138,13 +145,13 @@ public class PlanoService {
 
         // 12 semanas: semente diferente por semana e penalidade para as receitas da semana anterior.
         List<Map<String, Object>> semanas = new ArrayList<>();
-        Set<String> observacoes = new java.util.LinkedHashSet<>();
+        Set<String> observacoes = new java.util.LinkedHashSet<>(revisao.alertas());
         Set<String> anterior = Set.of();
         boolean aprovado = true;
         for (int s = 1; s <= SEMANAS; s++) {
             GeradorPlano.Resultado resultado = GeradorPlano.gerar(metas, refeicoes, receitas, restricoes,
                     usuarioId * 7919L + s * 104729L, anterior, treino);
-            ValidadorPlano.Resultado validacao = ValidadorPlano.validar(resultado, metas, perfil.pesoKg(),
+            ValidadorPlano.Resultado validacao = ValidadorPlano.validar(resultado, metas, metas.pesoReferenciaKg(),
                     restricoes.alergenos(), alergenos);
             aprovado &= validacao.aprovado();
             observacoes.addAll(resultado.observacoes());
@@ -433,6 +440,8 @@ public class PlanoService {
         saida.put("versaoRegras", snapshot.get("versaoRegras"));
         saida.put("metas", snapshot.get("metas"));
         saida.put("observacoes", snapshot.getOrDefault("observacoes", List.of()));
+        // A cada 3 semanas, convida a registrar peso e cintura e gerar um novo plano (ajuste pelas medições).
+        saida.put("revisar", ChronoUnit.DAYS.between(inicio, hoje()) >= Acompanhamento.REVISAO_DIAS);
         saida.put("inicio", inicio.toString());
         saida.put("fimPlano", inicio.plusWeeks(total).minusDays(1).toString());
         saida.put("totalSemanas", total);
@@ -525,6 +534,25 @@ public class PlanoService {
                 cifra.cifrar(escrever(snapshot), "plano_alimentar", publicId), Timestamp.from(relogio.instant()));
         return abrir(jdbc.queryForMap("SELECT public_id, estado, gerado_em, modo_teste, snapshot_cifrado "
                 + "FROM plano_alimentar WHERE public_id = ?", publicId), null);
+    }
+
+    // Medições corporais (peso e cintura) registradas no Progresso, da mais antiga à mais recente.
+    List<Acompanhamento.Medida> medidas(Long usuarioId) {
+        List<Acompanhamento.Medida> saida = new ArrayList<>();
+        jdbc.query("""
+                SELECT public_id, data, dados_cifrados FROM registro_saude
+                WHERE usuario_id = ? AND tipo = 'corpo' ORDER BY data, id
+                """, rs -> {
+            try {
+                JsonNode d = json.readTree(cifra.decifrar(rs.getBytes(3), "registro_saude", rs.getString(1)));
+                saida.add(new Acompanhamento.Medida(rs.getDate(2).toLocalDate(),
+                        d.hasNonNull("pesoKg") ? d.get("pesoKg").asDouble() : null,
+                        d.hasNonNull("cinturaCm") ? d.get("cinturaCm").asDouble() : null));
+            } catch (Exception ex) {
+                throw new IllegalStateException("Registro ilegivel", ex);
+            }
+        }, usuarioId);
+        return saida;
     }
 
     // Nutrição por porção calculada dos ingredientes da TACO; só receitas com todos os ingredientes completos.

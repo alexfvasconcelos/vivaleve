@@ -6,21 +6,38 @@ import java.util.List;
 // Cálculo de metas (06 §10.5 e §10.6). REGRAS PROPOSTAS, pendentes de validação por nutricionista:
 // só podem orientar assinantes em modo de teste até a validação (CHG-021).
 public final class MotorMetas {
-    public static final String VERSAO_REGRAS = "proposta-2026-12-26";
+    public static final String VERSAO_REGRAS = "proposta-2026-12-27";
 
     private MotorMetas() {}
 
     // objetivo: perder_peso | definir | manter | ganhar_massa | ganhar_peso; null = perfis antigos (decide pela meta de peso).
+    // ajusteKcal: correção vinda do acompanhamento (tendência do peso e da cintura), somada à meta.
     public record Perfil(String sexo, int idade, double alturaCm, double pesoKg, double metaKg, String atividade,
-                         String objetivo, boolean academia) {
+                         String objetivo, boolean academia, double ajusteKcal) {
         public Perfil(String sexo, int idade, double alturaCm, double pesoKg, double metaKg, String atividade) {
-            this(sexo, idade, alturaCm, pesoKg, metaKg, atividade, null, false);
+            this(sexo, idade, alturaCm, pesoKg, metaKg, atividade, null, false, 0);
+        }
+
+        public Perfil(String sexo, int idade, double alturaCm, double pesoKg, double metaKg, String atividade,
+                      String objetivo, boolean academia) {
+            this(sexo, idade, alturaCm, pesoKg, metaKg, atividade, objetivo, academia, 0);
         }
     }
 
     public record Metas(double tmb, double gastoDiario, double kcal, double proteinaG, double gorduraG,
                         double carboidratoG, double fibraMinG, double fibraMaxG, double sodioMaxMg,
-                        String estrategia, boolean viavel, List<String> observacoes) {}
+                        String estrategia, boolean viavel, List<String> observacoes, double pesoReferenciaKg) {}
+
+    // Peso usado para proteína e gordura: com IMC acima de 30, peso ajustado (peso do IMC 25 + 25% do excesso),
+    // para não superdimensionar a proteína em quem tem obesidade.
+    static double pesoReferencia(double pesoKg, double alturaCm) {
+        double altura2 = Math.pow(alturaCm / 100, 2);
+        if (pesoKg / altura2 <= 30) {
+            return pesoKg;
+        }
+        double ideal = 25 * altura2;
+        return ideal + 0.25 * (pesoKg - ideal);
+    }
 
     static double fatorAtividade(String atividade) {
         return switch (atividade == null ? "" : atividade) {
@@ -76,6 +93,9 @@ public final class MotorMetas {
                 kcal = gasto;
             }
         }
+        if (p.ajusteKcal() != 0) {
+            kcal += p.ajusteKcal();
+        }
         double piso = Math.max(masculino ? 1500 : 1200, tmb);
         if (kcal < piso) {
             kcal = piso;
@@ -86,13 +106,26 @@ public final class MotorMetas {
         // Proteína: 2,0 g/kg para ganho, definição e recomposição, e para quem treina; 1,6 g/kg nos demais.
         boolean proteinaAlta = p.academia() || List.of("ganho", "definicao", "recomposicao").contains(estrategia);
         double proteinaPorKg = proteinaAlta ? 2.0 : 1.6;
-        double proteina = proteinaPorKg * p.pesoKg();
-        double gordura = Math.max(0.25 * kcal / 9, 0.6 * p.pesoKg());
+        double ref = pesoReferencia(p.pesoKg(), p.alturaCm());
+        if (ref < p.pesoKg()) {
+            obs.add("IMC acima de 30: proteína calculada pelo peso ajustado (" + Math.round(ref) + " kg).");
+        }
+        double proteina = proteinaPorKg * ref;
+        double gordura = Math.max(0.25 * kcal / 9, 0.6 * ref);
         double carboidrato = (kcal - proteina * 4 - gordura * 9) / 4;
+        // Quem treina: carboidrato de pelo menos 3 g/kg (ISSN); se faltar, a gordura desce até 20% das calorias.
+        if (p.academia() && carboidrato < 3 * ref) {
+            double gorduraMin = Math.max(0.20 * kcal / 9, 0.6 * ref);
+            double liberar = Math.min(gordura - gorduraMin, (3 * ref - carboidrato) * 4 / 9);
+            if (liberar > 0) {
+                gordura -= liberar;
+                carboidrato = (kcal - proteina * 4 - gordura * 9) / 4;
+            }
+        }
         boolean viavel = carboidrato >= 130;
         if (!viavel) {
             // Não afrouxa travas: tenta proteína no mínimo seguro; se ainda inviável, encaminha.
-            proteina = 1.2 * p.pesoKg();
+            proteina = 1.2 * ref;
             carboidrato = (kcal - proteina * 4 - gordura * 9) / 4;
             viavel = carboidrato >= 130;
             if (!viavel) {
@@ -100,6 +133,6 @@ public final class MotorMetas {
             }
         }
         return new Metas(Math.round(tmb), Math.round(gasto), kcal, Math.round(proteina), Math.round(gordura),
-                Math.round(carboidrato), 25, 35, 2000, estrategia, viavel, obs);
+                Math.round(carboidrato), 25, 35, 2000, estrategia, viavel, obs, Math.round(ref * 10) / 10.0);
     }
 }

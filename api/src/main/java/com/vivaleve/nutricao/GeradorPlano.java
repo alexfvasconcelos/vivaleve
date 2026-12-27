@@ -125,7 +125,8 @@ public final class GeradorPlano {
                     double p = porcao(alvo, c.kcal());
                     double nota = Math.abs(c.kcal() * p - alvo) / alvo + 0.03 * usos.getOrDefault(c.codigo(), 0)
                             + (evitar.contains(c.codigo()) ? 0.08 : 0) + 0.001 * k
-                            - bonusTreino(treino.get(r.codigo()), c);
+                            - bonusTreino(treino.get(r.codigo()), c)
+                            + faltaProteina(r, c, p, metas) - bonusFibra(r, c, p, metas);
                     if (nota < melhorNota) {
                         melhorNota = nota;
                         melhor = c;
@@ -199,6 +200,26 @@ public final class GeradorPlano {
             return 0;
         }
         return "pos".equals(tipo) ? 0.30 * (c.proteina() * 4 / c.kcal()) : 0.20 * (c.carboidrato() * 4 / c.kcal());
+    }
+
+    // Proteína mínima por refeição (proposta): almoço e jantar 0,3 g/kg de referência, entre 20 e 40 g (ISSN:
+    // 20 a 40 g por refeição); café 15 g; lanches 8 g. Penaliza a receita que fica abaixo.
+    static double proteinaMinima(String tipoReceita, MotorMetas.Metas metas) {
+        return switch (tipoReceita) {
+            case "principal" -> Math.max(20, Math.min(40, 0.3 * metas.pesoReferenciaKg()));
+            case "cafe" -> 15;
+            default -> 8;
+        };
+    }
+
+    private static double faltaProteina(Refeicao r, Receita c, double p, MotorMetas.Metas metas) {
+        double minimo = proteinaMinima(r.tipoReceita(), metas);
+        return 0.4 * Math.max(0, minimo - c.proteina() * p) / minimo;
+    }
+
+    // Prefere receitas que cumprem a parte da meta de fibra da refeição.
+    private static double bonusFibra(Refeicao r, Receita c, double p, MotorMetas.Metas metas) {
+        return 0.05 * Math.min(1, c.fibra() * p / (metas.fibraMinG() * r.percentual()));
     }
 
     static double porcao(double alvoKcal, double kcalReceita) {
