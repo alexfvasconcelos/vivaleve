@@ -17,3 +17,6 @@ Thumbs.db
 
 # Imagens de referência de terceiros (kits de layout); não versionar
 /img/
+
+# Pacote de implantação com segredos (gerado por tools/deploy/montar_pacote.py)
+/deploy/

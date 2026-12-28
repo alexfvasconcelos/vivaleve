@@ -1,0 +1,25 @@
+[Unit]
+Description=Vivaleve API
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+User=vivaleve
+Group=vivaleve
+WorkingDirectory=/opt/vivaleve
+EnvironmentFile=/etc/vivaleve/vivaleve.env
+ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/vivaleve/api/vivaleve-api.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+# Endurecimento
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/vivaleve/logs
+
+[Install]
+WantedBy=multi-user.target
