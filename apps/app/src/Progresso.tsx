@@ -83,7 +83,7 @@ function Corpo({ ultimo }: { ultimo?: Ponto }) {
     { campo: 'coxaCm', x: 480, y: 720, lado: 'd', ly: 820 }
   ];
   return (
-    <svg viewBox="40 90 800 1060" className="mx-auto h-[420px] w-full max-w-sm" role="img" aria-label="Medidas corporais">
+    <svg viewBox="40 90 800 1060" className="mx-auto block h-auto w-full max-w-xl" role="img" aria-label="Medidas corporais">
       <image href={imagemCorpo} x="0" y="0" width="864" height="1152" style={{ mixBlendMode: 'multiply' }} />
       {marcadores.map((m) => {
         const valor = ultimo?.[m.campo];
@@ -95,8 +95,8 @@ function Corpo({ ultimo }: { ultimo?: Ponto }) {
           <g key={m.campo}>
             <polyline fill="none" stroke="#FFA157" strokeWidth={3} points={`${m.x},${m.y} ${xLinha},${m.ly} ${xTexto},${m.ly}`} />
             <circle cx={m.x} cy={m.y} r={13} fill="#FFA157" stroke="#fff" strokeWidth={4} />
-            <text x={xTexto} y={m.ly - 50} textAnchor={ancora} fontSize="28" fill="#50535A">{rotulo}</text>
-            <text x={xTexto} y={m.ly - 12} textAnchor={ancora} fontSize="36" fontWeight="600" fill="#252831">
+            <text x={xTexto} y={m.ly - 58} textAnchor={ancora} fontSize="34" fill="#50535A">{rotulo}</text>
+            <text x={xTexto} y={m.ly - 12} textAnchor={ancora} fontSize="44" fontWeight="600" fill="#252831">
               {valor != null ? `${numero(valor)} cm` : '—'}
             </text>
           </g>
@@ -240,8 +240,11 @@ export default function Progresso() {
           )}
           {erro && <p className="mb-4 rounded-botao bg-destaque-suave p-3 text-sm">{erro}</p>}
 
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <Corpo ultimo={ultimo} />
+          {/* Figura em destaque: metade da largura ao lado do peso (empilhada no celular); a altura segue a largura */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-cartao bg-trilha/60 p-4">
+              <Corpo ultimo={ultimo} />
+            </div>
             <div className="space-y-4 rounded-cartao bg-fundo p-5">
               <TituloCartao icone="balanca" className="text-base">Acompanhamento do peso</TituloCartao>
               <dl className="space-y-3">
