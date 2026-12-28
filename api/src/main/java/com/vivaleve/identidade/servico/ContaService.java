@@ -134,8 +134,9 @@ public class ContaService {
         Instant agora = relogio.instant();
         usuarios.findByEmail(ValidacaoIdentidade.normalizarEmail(email)).ifPresent(usuario -> {
             if ("ativa".equals(usuario.getEstado())) {
-                emitirToken(usuario, "recuperacao_senha", VALIDADE_RECUPERACAO, agora, ip, agente);
-                outbox.enfileirar("recuperacao_senha", usuario.getEmail(), Map.of(
+                TokenConta token = emitirToken(usuario, "recuperacao_senha", VALIDADE_RECUPERACAO, agora, ip, agente);
+                // Como na ativação: o envio deriva o link a partir do tokenPublicId (o texto do token não fica na fila).
+                outbox.enfileirar("recuperacao_senha", usuario.getEmail(), Map.of("tokenPublicId", token.getPublicId(),
                         "publicId", usuario.getPublicId(), "tipo", "recuperacao_senha"));
             }
             auditoria.registrar("RECUPERACAO_SOLICITADA", AuditoriaService.SUCESSO,

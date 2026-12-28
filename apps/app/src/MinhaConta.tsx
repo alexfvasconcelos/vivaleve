@@ -283,6 +283,77 @@ export default function MinhaConta() {
           )}
         </section>
       )}
+
+      <SeusDados />
     </div>
+  );
+}
+
+// Direitos do titular (LGPD): baixar uma cópia dos dados e excluir a conta, com confirmação pela senha.
+function SeusDados() {
+  const [excluindo, setExcluindo] = useState(false);
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState('');
+
+  async function baixar() {
+    setErro('');
+    try {
+      const dados = await requisitar<unknown>('/app/me/dados');
+      const url = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'meus-dados-vivaleve.json';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (ex) {
+      setErro(ex instanceof ApiError ? ex.message : 'Não foi possível baixar os dados');
+    }
+  }
+
+  async function excluir() {
+    setErro('');
+    try {
+      await requisitar('/app/me/excluir-conta', 'POST', { senha });
+      window.location.replace('/');
+    } catch (ex) {
+      setErro(ex instanceof ApiError ? ex.message : 'Não foi possível excluir a conta');
+    }
+  }
+
+  return (
+    <section className="space-y-4 rounded-cartao bg-white p-6">
+      <h2 className="text-lg font-semibold">Seus dados</h2>
+      <p className="text-sm text-texto-2">
+        Você pode baixar uma cópia de tudo o que guardamos sobre você ou excluir sua conta, conforme a LGPD.
+      </p>
+      {erro && <p className="rounded-botao bg-destaque-suave p-3 text-sm">{erro}</p>}
+      <button type="button" onClick={baixar} className="rounded-botao border border-primaria px-4 py-2 font-medium">
+        Baixar meus dados
+      </button>
+      {!excluindo ? (
+        <button type="button" onClick={() => setExcluindo(true)} className="block text-sm text-texto-2 underline">
+          Excluir minha conta
+        </button>
+      ) : (
+        <div className="space-y-3 rounded-botao bg-destaque-suave p-4 text-sm">
+          <p>
+            <strong>Esta ação não pode ser desfeita.</strong> Seu perfil, medições, diário e planos serão apagados. Guardamos
+            apenas os registros de pagamento exigidos por lei, sem seu nome e e-mail. Se tiver uma assinatura ativa, cancele-a
+            antes.
+          </p>
+          <input type="password" placeholder="Digite sua senha para confirmar" value={senha} onChange={(e) => setSenha(e.target.value)}
+            className="w-full rounded-botao border border-superficie-alt bg-white px-4 py-2" />
+          <div className="flex gap-3">
+            <button type="button" disabled={!senha} onClick={excluir}
+              className="rounded-botao bg-texto px-4 py-2 font-medium text-white disabled:opacity-50">
+              Excluir definitivamente
+            </button>
+            <button type="button" onClick={() => { setExcluindo(false); setSenha(''); }} className="px-4 py-2 underline">
+              Voltar
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

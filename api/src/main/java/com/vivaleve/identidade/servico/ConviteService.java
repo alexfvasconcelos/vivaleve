@@ -82,9 +82,13 @@ public class ConviteService {
             throw new RegraNegocioException("CONVITE_INVALIDO", "Convite invalido ou expirado",
                     HttpStatus.BAD_REQUEST);
         }
-        Usuario usuario = usuarios.findByEmail(convite.getEmail())
-                .orElseGet(() -> equipe.criar(convite.getEmail(), nome, senha, convite.getPapel(),
-                        convite.getConvidadoPorUsuarioId(), ip));
+        Usuario usuario = usuarios.findByEmail(convite.getEmail()).orElse(null);
+        if (usuario == null) {
+            usuario = equipe.criar(convite.getEmail(), nome, senha, convite.getPapel(),
+                    convite.getConvidadoPorUsuarioId(), ip);
+        } else {
+            equipe.atribuirPapel(usuario, convite.getPapel(), convite.getConvidadoPorUsuarioId(), ip);
+        }
         auditoria.registrar("CONVITE_ACEITO", AuditoriaService.SUCESSO,
                 "painel", usuario.getId(), usuario.getId(), ip, Map.of("papel", convite.getPapel()));
         return usuario;

@@ -59,4 +59,17 @@ public class EquipeService {
                 "painel", atorId, usuario.getId(), ip, Map.of("papel", papel));
         return usuario;
     }
+
+    // Convite aceito por quem já tem conta (ex.: assinante virando nutricionista): só acrescenta o papel.
+    @Transactional
+    public void atribuirPapel(Usuario usuario, String papel, Long atorId, String ip) {
+        if (papeis.findByUsuarioId(usuario.getId()).stream().anyMatch(p -> papel.equals(p.getPapel()))) {
+            return;
+        }
+        UsuarioPapel papelUsuario = new UsuarioPapel();
+        papelUsuario.preencher(usuario.getId(), papel, atorId, relogio.instant());
+        papeis.save(papelUsuario);
+        auditoria.registrar("PAPEL_ATRIBUIDO", AuditoriaService.SUCESSO,
+                "painel", atorId, usuario.getId(), ip, Map.of("papel", papel));
+    }
 }

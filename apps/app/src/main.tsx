@@ -12,7 +12,7 @@ if (elemento) {
   const caminho = window.location.pathname;
   const raiz = createRoot(elemento);
   if (caminho.startsWith('/entrar')) raiz.render(<App />);
-  else if (caminho.startsWith('/ativar')) raiz.render(<Ativar />);
+  else if (caminho.startsWith('/ativar') || caminho.startsWith('/redefinir-senha')) raiz.render(<Ativar />);
   else
     requisitar('/app/auth/me')
       .then(() => window.location.replace('/entrar'))

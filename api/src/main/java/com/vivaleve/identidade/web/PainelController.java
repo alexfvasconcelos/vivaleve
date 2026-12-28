@@ -6,6 +6,7 @@ import com.vivaleve.compartilhado.seguranca.EnderecoCliente;
 import com.vivaleve.identidade.servico.ConviteService;
 import com.vivaleve.identidade.servico.ConsentimentoService;
 import com.vivaleve.identidade.servico.ContaService;
+import com.vivaleve.identidade.servico.EquipePainelService;
 import com.vivaleve.identidade.servico.TotpService;
 import com.vivaleve.identidade.sessao.SessaoAtual;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,6 +16,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,10 +32,13 @@ public class PainelController {
     private final SessaoAtual sessaoAtual;
     private final AuditoriaEventoRepository auditoria;
     private final OutboxMensagemRepository outbox;
+    private final EquipePainelService equipe;
 
     public PainelController(ContaService contas, ConviteService convites, TotpService totp,
                             ConsentimentoService consentimentos, SessaoAtual sessaoAtual,
-                            AuditoriaEventoRepository auditoria, OutboxMensagemRepository outbox) {
+                            AuditoriaEventoRepository auditoria, OutboxMensagemRepository outbox,
+                            EquipePainelService equipe) {
+        this.equipe = equipe;
         this.contas = contas;
         this.convites = convites;
         this.totp = totp;
@@ -121,6 +126,19 @@ public class PainelController {
                 body.conteudo(), body.baseLegal(), body.obrigatorio(),
                 sessaoAtual.usuarioId(request), EnderecoCliente.obter(request));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", texto.getId()));
+    }
+
+    @GetMapping("/admin/equipe")
+    public Map<String, Object> listarEquipe(HttpServletRequest request) {
+        sessaoAtual.exigirAdmin(request);
+        return equipe.listar();
+    }
+
+    @PostMapping("/admin/convites/{publicId}/revogar")
+    public ResponseEntity<Void> revogarConvite(@PathVariable String publicId, HttpServletRequest request) {
+        sessaoAtual.exigirAdmin(request);
+        equipe.revogarConvite(publicId, sessaoAtual.usuarioId(request), EnderecoCliente.obter(request));
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/admin/auditoria")

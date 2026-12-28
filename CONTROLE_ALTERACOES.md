@@ -501,3 +501,12 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
 
 - **Senha do assinante.** O mínimo cai de 12 para 6 caracteres, na ativação e na recuperação de senha (`ValidacaoIdentidade.validarSenhaAssinante`). Foi decisão do produto. A equipe do painel também passa a 6, protegida pela verificação em duas etapas.
 - **Usuário na ativação.** A tela "Crie sua senha" mostra "Seu usuário é o seu e-mail: …". O e-mail vem de `POST /app/auth/ativar/email`, que só responde com um token de ativação válido e ainda não usado.
+
+## CHG-045 — Preparação para produção: equipe, recuperação de senha e direitos do titular
+
+- **Equipe no painel.** O admin vê os membros (papel e situação do 2FA) e os convites pendentes. Gera convites de nutricionista ou administrador com um link para copiar, porque ainda não há envio de e-mail, e pode revogá-los. O link abre `/convite?token=…` no painel, onde a pessoa cria nome e senha. Se o e-mail já tiver conta, o convite só acrescenta o papel; antes, o papel não era atribuído.
+- **Esqueci minha senha.** O login do app ganhou o pedido de nova senha, com resposta neutra para não revelar quem tem conta, e a página `/redefinir-senha?token=…`. A fila de e-mail passa a levar o `tokenPublicId` da recuperação, como já fazia na ativação. O link só chega ao assinante quando o envio de e-mail for implantado.
+- **LGPD, art. 18.** Em Minha Conta:
+  - **Baixar meus dados** (`GET /app/me/dados`): JSON com conta, perfil, medições, diário, planos, assinaturas e consentimentos.
+  - **Excluir minha conta** (`POST /app/me/excluir-conta`): exige a senha e que a assinatura já esteja cancelada. Apaga perfil, registros, planos e tokens, encerra as sessões e anonimiza a conta. Ficam a assinatura e os pagamentos (obrigação fiscal, sem nome e e-mail) e os consentimentos (prova).
+- **Testes.** `mvnw test`: 53 ok. `testar_lgpd.py`: 12 de 12 ok.

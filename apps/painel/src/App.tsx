@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, obterCsrf, requisitar } from './api';
+import Equipe from './Equipe';
 import QrCode2fa from './QrCode2fa';
 
 interface MePainel {
@@ -132,7 +133,8 @@ export default function App() {
           </div>
         </section>
       ) : (
-        <section className="mt-6 space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+        <div className="mt-6 space-y-6">
+        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
           <p className="text-sm text-slate-600">Sessao do painel ativa: {me.publicId}</p>
           <p className="text-sm text-slate-600">Papéis: {me.papeis.join(', ')}</p>
           {recuperacoes.length > 0 && (
@@ -144,6 +146,8 @@ export default function App() {
           <button type="button" onClick={sair}
             className="rounded-lg border border-slate-300 px-4 py-2">Sair</button>
         </section>
+        {me.papeis.includes('admin') && <Equipe />}
+        </div>
       )}
     </main>
   );

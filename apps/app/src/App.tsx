@@ -12,6 +12,20 @@ export default function App() {
   const [senha, setSenha] = useState('');
   const [me, setMe] = useState<Me | null>(null);
   const [erro, setErro] = useState('');
+  const [esqueci, setEsqueci] = useState(false);
+  const [pedidoEnviado, setPedidoEnviado] = useState(false);
+
+  async function pedirNovaSenha(evento: FormEvent) {
+    evento.preventDefault();
+    setErro('');
+    try {
+      await obterCsrf();
+      await requisitar('/app/auth/recuperar-senha/solicitar', 'POST', { email });
+      setPedidoEnviado(true);
+    } catch (ex) {
+      setErro(ex instanceof ApiError ? ex.message : 'Não foi possível enviar o pedido');
+    }
+  }
   const [status, setStatus] = useState('');
 
   async function carregarSessao() {
@@ -52,6 +66,25 @@ export default function App() {
   return (
     <main className="mx-auto max-w-md p-6">
       <h1 className="text-2xl font-semibold">Vivaleve</h1>
+      {esqueci ? (
+        <form onSubmit={pedirNovaSenha} className="mt-6 space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+          {pedidoEnviado ? (
+            // Mesma resposta exista ou não a conta, para não revelar quem é assinante.
+            <p className="text-sm">Se este e-mail tiver uma conta, você vai receber um link para criar uma nova senha.</p>
+          ) : (
+            <>
+              <p className="text-sm text-slate-600">Informe o e-mail da sua conta. Enviaremos um link para criar uma nova senha.</p>
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} aria-label="E-mail"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+              {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
+              <button type="submit" className="w-full rounded-lg bg-slate-900 px-4 py-2 text-white">Enviar link</button>
+            </>
+          )}
+          <button type="button" className="w-full text-sm underline" onClick={() => { setEsqueci(false); setPedidoEnviado(false); }}>
+            Voltar para o login
+          </button>
+        </form>
+      ) : (
         <form onSubmit={entrar} className="mt-6 space-y-4 rounded-xl border border-slate-200 bg-white p-5">
           <label className="block text-sm font-medium">
             E-mail
@@ -78,7 +111,11 @@ export default function App() {
           <button type="submit" className="w-full rounded-lg bg-slate-900 px-4 py-2 text-white">
             Entrar
           </button>
+          <button type="button" className="w-full text-sm underline" onClick={() => setEsqueci(true)}>
+            Esqueci minha senha
+          </button>
         </form>
+      )}
     </main>
   );
 }
