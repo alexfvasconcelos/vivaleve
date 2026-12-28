@@ -27,6 +27,7 @@ interface Estrutura {
 }
 
 interface EstadoQuiz {
+  sessaoPublicId?: string;
   estado: string;
   proxima: string;
   respostas: Record<string, unknown>;
@@ -39,8 +40,8 @@ interface ConsentimentoTexto {
   conteudo: string;
 }
 
-const botao = 'w-full rounded-botao bg-primaria px-4 py-3 font-medium text-texto transition disabled:cursor-not-allowed disabled:bg-superficie-alt disabled:text-texto-3';
-const cartao = 'w-full rounded-botao border px-4 py-3 text-left transition';
+const botao = 'quiz-acao w-full rounded-botao px-4 py-3 font-semibold transition disabled:cursor-not-allowed';
+const cartao = 'quiz-opcao w-full rounded-botao border px-4 py-3 text-left transition';
 
 // Quiz público (06 §9): sem login; o backend decide a próxima etapa e valida cada resposta.
 export default function Quiz() {
@@ -105,23 +106,38 @@ export default function Quiz() {
   const incentivo = atual && !incentivosVistos.includes(atual.codigo) ? textoIncentivo(atual.codigo, respostas) : null;
   // Altura e peso atual na mesma tela, quando o peso é a próxima pergunta.
   const pesoJunto = atual?.codigo === 'altura' ? perguntas.find((p) => p.codigo === 'peso_atual') : undefined;
+  const etapaNavegacao = menor ? null : estado?.estado === 'concluida' ? 'oferta'
+    : estado?.estado === 'em_andamento' ? (incentivo ? `incentivo:${atual?.codigo}` : estado.proxima) : null;
+
+  // Somente etapa e tipo de interação; nunca envia o valor escolhido ou digitado.
+  function registrarNavegacao(tipo: 'visualizacao' | 'clique', etapa = etapaNavegacao) {
+    if (etapa) void requisitar('/app/quiz/sessoes/atual/navegacao', 'POST', { etapa, tipo }).catch(() => {});
+  }
+
+  useEffect(() => {
+    if (!etapaNavegacao || !estrutura) return;
+    void requisitar('/app/quiz/sessoes/atual/navegacao', 'POST', {
+      etapa: etapaNavegacao, tipo: 'visualizacao'
+    }).catch(() => {});
+  }, [etapaNavegacao, estrutura, estado?.estado, estado?.sessaoPublicId]);
 
   return (
-    <main className="min-h-screen bg-fundo px-4 py-8 text-texto">
-      <div className="mx-auto max-w-md space-y-6">
+    <main className="quiz-layout min-h-screen px-4 py-8 text-texto">
+      <div className="mx-auto max-w-md space-y-6" onClickCapture={(evento) => {
+        if ((evento.target as HTMLElement).closest('button, input, a')) registrarNavegacao('clique');
+      }}>
         <header className="space-y-3">
           {/* Quem já assina chega pelo mesmo link da campanha: "Entrar" fica visível no topo. */}
           <div className="flex items-center justify-between">
-            <h1 className="text-2xl font-semibold">Vivaleve</h1>
-            <a className="rounded-botao border-2 border-primaria bg-white px-4 py-1.5 text-sm font-semibold text-texto" href="/entrar">
+            <h1 className="quiz-marca text-2xl font-semibold">Vivaleve<span aria-hidden="true">.</span></h1>
+            <a className="quiz-entrar rounded-botao border-2 px-4 py-1.5 text-sm font-semibold" href="/entrar">
               Entrar
             </a>
           </div>
           {estado?.estado === 'em_andamento' && !menor && (
-            <div className="h-2 w-full overflow-hidden rounded-full bg-superficie">
-              {/* Nas perguntas de saúde (peso, hábitos difíceis) o progresso fica em tom brando. */}
+            <div className="quiz-trilha h-2 w-full overflow-hidden rounded-full" role="progressbar" aria-label="Progresso do quiz" aria-valuenow={progresso} aria-valuemin={0} aria-valuemax={100}>
               <div
-                className={`h-full transition-all ${atual?.dadoSaude || estado?.proxima === 'consentimento_saude' ? 'bg-secundaria' : 'bg-destaque'}`}
+                className="quiz-progresso h-full transition-all"
                 style={{ width: `${progresso}%` }}
               />
             </div>
@@ -412,9 +428,11 @@ function PerguntaTela({
               key={o.codigo}
               type="button"
               onClick={() => aoResponder(o.codigo)}
-              className={`${cartao} ${valorInicial === o.codigo ? 'border-primaria bg-primaria-suave' : 'border-transparent bg-white/70 hover:bg-white'}`}
+              aria-pressed={valorInicial === o.codigo}
+              className={`${cartao} flex items-center justify-between gap-4`}
             >
-              {o.texto}
+              <span>{o.texto}</span>
+              <span className="quiz-indicador" aria-hidden="true">{valorInicial === o.codigo ? '✓' : '→'}</span>
             </button>
           ))}
         </div>
@@ -427,10 +445,11 @@ function PerguntaTela({
               key={o.codigo}
               type="button"
               onClick={() => alternar(o)}
-              className={`${cartao} flex items-center justify-between ${multipla.includes(o.codigo) ? 'border-primaria bg-primaria-suave' : 'border-transparent bg-white/70 hover:bg-white'}`}
+              aria-pressed={multipla.includes(o.codigo)}
+              className={`${cartao} flex items-center justify-between gap-4`}
             >
               <span>{o.texto}</span>
-              <span aria-hidden>{multipla.includes(o.codigo) ? '✓' : ''}</span>
+              <span className="quiz-indicador" aria-hidden="true">{multipla.includes(o.codigo) ? '✓' : '+'}</span>
             </button>
           ))}
           <button type="button" className={botao} disabled={multipla.length === 0} onClick={() => aoResponder(multipla)}>
@@ -447,7 +466,8 @@ function PerguntaTela({
                 key={n}
                 type="button"
                 onClick={() => aoResponder(n)}
-                className={`rounded-botao border py-4 text-lg ${valorInicial === n ? 'border-primaria bg-primaria-suave' : 'border-transparent bg-white/70 hover:bg-white'}`}
+                aria-pressed={valorInicial === n}
+                className="quiz-opcao quiz-escala rounded-botao border py-4 text-lg"
               >
                 {n}
               </button>

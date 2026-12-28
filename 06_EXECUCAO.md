@@ -171,6 +171,10 @@ Ilustrações, textos e identidade visual serão próprios do Vivaleve.
 
 ### 9.2 Escopo da etapa
 
+Atualização autorizada em 28/12/2026 (CHG-048): registrar exibição, cliques sem valor de resposta e resposta confirmada por etapa da sessão do quiz; relatório agregado no painel com início, conclusão, última etapa e possível abandono após 30 minutos sem atividade. Identificador técnico da sessão, sem IP/e-mail/respostas nos eventos; retenção herdada da sessão (7 dias, exclusão em cascata). Dados anteriores à implantação não serão apresentados como visualizações conhecidas. Perguntas condicionais não implicam uma sequência linear. A medição não identifica pessoas e não exige e-mail.
+
+Implementado e publicado em 28/12/2026: `POST /app/quiz/sessoes/atual/navegacao`, `GET /painel/quiz/navegacao`, V15 e seção “Onde os visitantes param no quiz” no painel da equipe. Testes: 55 JUnit aprovados, builds app/painel aprovados; teste real local e remoto confirmou deduplicação, cliques sem e-mail, marcação de resposta e proteção do relatório; consulta real do relatório validada no MariaDB local. Banco local atualizado sem apagar dados. Backup remoto anterior em `/root/vivaleve-instalacao/navegacao-20261228-102835/`.
+
 Incluído:
 - motor de quiz versionado (estrutura, telas, perguntas, opções, condições de exibição);
 - sessão anônima do quiz, salvamento a cada resposta e retomada;
@@ -408,3 +412,12 @@ Estrutura de dados, importação e validação automática da TACO, cadastro de 
 5. Perguntas de triagem clínica a acrescentar ao quiz.
 6. Parecer jurídico/CRN sobre plano alimentar gerado automaticamente.
 7. Ordem de execução das subetapas (proposta: 3A → 3B → 3C → 3D → 3F, com 3E em paralelo).
+
+## 11. Implantação no Plesk — 2026-12-27 (CHG-046)
+
+- Aplicativo: `https://vivaleve.systemmachine.com.br/`; equipe: `https://vivaleve.systemmachine.com.br/equipe/`.
+- Frontends na raiz de documentos do domínio, dono `root1`; backend em `/opt/vivaleve/api/vivaleve-api.jar`, serviço systemd `vivaleve-api`, usuário de serviço `vivaleve`. Proxy reverso nas configurações adicionais Apache do domínio no Plesk.
+- Banco existente `plataforma_fitness` em `127.0.0.1:3306`; nenhuma migração pendente, 22 usuários e 17 perfis preservados. Sessões da implantação em tabelas próprias `VIVALEVE_SESSION*`, sem renomear tabelas existentes.
+- Configuração protegida em `/etc/vivaleve/vivaleve.env`. Perfil `hml`, pagamentos sandbox; e-mail e liberação nutricional permanecem pendentes. Backups e configurações anteriores em `/root/vivaleve-instalacao/antes-instalacao/`; backup diário em `/opt/vivaleve/backup/`, restauração pendente de teste.
+- Testes de implantação: API saudável, frontends/assets e quiz com HTTP 200, CSRF dos dois contextos funcionando e cookies Secure distintos. Login e checkout completo pendentes de validação funcional pelo usuário.
+- Atualização visual CHG-047: quiz com verde esmeralda, fundo menta/pêssego e cartões com seleção e foco mais visíveis. Build local aprovado e frontend publicado em 27/12/2026; assets, painel e APIs com HTTP 200. Backup visual anterior guardado fora da raiz pública.

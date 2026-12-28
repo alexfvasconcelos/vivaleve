@@ -53,6 +53,14 @@ public class QuizController {
     public record RespostaRequest(JsonNode valor) {}
     public record ConsentimentoRequest(boolean aceito) {}
     public record EmailRequest(String email, boolean aceitaMarketing) {}
+    public record NavegacaoRequest(String etapa, String tipo) {}
+
+    @PostMapping("/sessoes/atual/navegacao")
+    public ResponseEntity<Void> navegacao(@RequestBody NavegacaoRequest body, HttpServletRequest request) {
+        limitar(request, "navegacao", 300);
+        quiz.registrarNavegacao(token(request), body.etapa(), body.tipo());
+        return ResponseEntity.noContent().build();
+    }
 
     @GetMapping("/atual")
     public QuizService.Estrutura atual(HttpServletRequest request) {

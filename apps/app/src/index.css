@@ -46,3 +46,73 @@ body {
   color: var(--color-texto);
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Cores do quiz: verde esmeralda para ações, menta e pêssego no fundo.
+   O escopo mantém a paleta das demais áreas do aplicativo. */
+.quiz-layout {
+  background: radial-gradient(ellipse at 8% 0%, #d1fae5 0%, transparent 48%),
+    radial-gradient(ellipse at 100% 90%, #ffedd5 0%, transparent 45%), #f5fbf8;
+  color: #173b35;
+}
+
+.quiz-marca { color: #065f46; letter-spacing: -0.04em; }
+.quiz-marca span { color: #ea580c; }
+.quiz-entrar { color: #065f46; border-color: #059669; background: #ffffff; }
+.quiz-entrar:hover { background: #ecfdf5; }
+.quiz-trilha { background: #cce9dd; }
+.quiz-progresso { border-radius: 999px; background: linear-gradient(90deg, #059669, #34d399); }
+
+.quiz-layout .quiz-opcao {
+  min-height: 64px;
+  border: 1px solid #a8d8c7;
+  border-left: 4px solid #34b68d;
+  background: linear-gradient(110deg, #ffffff, #edfaf4);
+  color: #173b35;
+  font-weight: 500;
+  box-shadow: 0 3px 12px #065f4609;
+  transition: border-color 160ms, background 160ms, box-shadow 160ms;
+}
+
+.quiz-layout .quiz-opcao:hover {
+  border-color: #059669;
+  background: #dcfce7;
+  box-shadow: 0 4px 16px #065f4614;
+}
+
+.quiz-layout .quiz-opcao[aria-pressed="true"] {
+  border-color: #047857;
+  background: #d1fae5;
+  box-shadow: 0 0 0 1px #047857;
+}
+
+.quiz-indicador {
+  display: inline-flex;
+  flex: 0 0 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #d1fae5;
+  color: #047857;
+  font-size: 18px;
+}
+
+[aria-pressed="true"] .quiz-indicador { background: #047857; color: #ffffff; }
+.quiz-layout .quiz-escala { border-left-width: 1px; }
+.quiz-layout .quiz-acao {
+  background: #047857;
+  color: #ffffff;
+  box-shadow: 0 4px 14px #04785726;
+}
+.quiz-layout .quiz-acao:hover:not(:disabled) { background: #065f46; }
+.quiz-layout .quiz-acao:disabled { background: #e2ebe6; color: #52655a; box-shadow: none; }
+.quiz-layout :is(button, a, input):focus-visible {
+  outline: 3px solid #075985;
+  outline-offset: 3px;
+}
+.quiz-layout input { accent-color: #047857; }
+.quiz-layout input:focus-visible { border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .quiz-layout *, .quiz-layout *::before, .quiz-layout *::after { transition: none !important; }
+}

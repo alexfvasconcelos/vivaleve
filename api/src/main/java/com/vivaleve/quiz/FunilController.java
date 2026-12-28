@@ -18,4 +18,9 @@ public class FunilController {
     public List<Map<String, Object>> funil() {
         return quiz.funil();
     }
+
+    @GetMapping("/painel/quiz/navegacao")
+    public Map<String, Object> navegacao() {
+        return quiz.navegacao();
+    }
 }

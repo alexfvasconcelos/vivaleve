@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError, obterCsrf, requisitar } from './api';
 import Equipe from './Equipe';
 import QrCode2fa from './QrCode2fa';
+import QuizNavegacao from './QuizNavegacao';
 
 interface MePainel {
   publicId: string;
@@ -147,6 +148,7 @@ export default function App() {
             className="rounded-lg border border-slate-300 px-4 py-2">Sair</button>
         </section>
         {me.papeis.includes('admin') && <Equipe />}
+        <QuizNavegacao />
         </div>
       )}
     </main>

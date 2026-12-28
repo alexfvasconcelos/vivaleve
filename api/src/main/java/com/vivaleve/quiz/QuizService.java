@@ -118,6 +118,10 @@ public class QuizService {
                 """, UUID.randomUUID().toString(), digester.hash(token), estrutura().versaoId(),
                 Timestamp.from(agora), Timestamp.from(agora), Timestamp.from(agora.plus(retencao)));
         contar("quiz_iniciado");
+        jdbc.update("""
+                INSERT INTO quiz_navegacao (quiz_sessao_id, etapa, exibida, visualizada_em, ultima_em)
+                SELECT id, 'inicio', TRUE, ?, ? FROM quiz_sessao WHERE token_hash = ?
+                """, Timestamp.from(agora), Timestamp.from(agora), digester.hash(token));
         return token;
     }
 
@@ -144,6 +148,7 @@ public class QuizService {
         Map<String, JsonNode> respostas = respostas(s);
         Map<String, Object> saida = new LinkedHashMap<>();
         saida.put("estado", s.estado());
+        saida.put("sessaoPublicId", s.publicId());
         saida.put("consentimentoSaude", s.consentimentoPublicId() != null);
         Map<String, Object> valores = new LinkedHashMap<>();
         respostas.forEach((codigo, valor) -> valores.put(codigo, json.convertValue(valor, Object.class)));
@@ -239,6 +244,7 @@ public class QuizService {
             contar("etapa:" + codigo);
         }
         jdbc.update("UPDATE quiz_sessao SET atualizado_em = ? WHERE id = ?", agora, s.id());
+        registrarRespostaNavegacao(s.id(), codigo);
         return "ok";
     }
 
@@ -339,6 +345,7 @@ public class QuizService {
         exigirEmAndamento(s);
         var texto = consentimentos.versaoAtual(CONSENTIMENTO_SAUDE);
         var evento = consentimentos.registrar(texto.getId(), aceito, null, s.publicId(), ip, "app");
+        registrarRespostaNavegacao(s.id(), "consentimento_saude");
         if (aceito) {
             jdbc.update("UPDATE quiz_sessao SET consentimento_saude_public_id = ?, atualizado_em = ? WHERE id = ?",
                     evento.getPublicId(), Timestamp.from(relogio.instant()), s.id());
@@ -379,6 +386,7 @@ public class QuizService {
             throw invalido("Informe o e-mail");
         }
         contar("quiz_concluido");
+        registrarRespostaNavegacao(s.id(), "email");
         jdbc.update("UPDATE quiz_sessao SET estado = 'concluida', atualizado_em = ? WHERE id = ?",
                 Timestamp.from(relogio.instant()), s.id());
     }
@@ -390,6 +398,104 @@ public class QuizService {
     }
 
     // ---------- apoio ----------
+
+    // Eventos técnicos: nunca recebem a opção escolhida, texto digitado, IP ou e-mail.
+    @Transactional
+    public void registrarNavegacao(String token, String etapa, String tipo) {
+        if (!Set.of("visualizacao", "clique").contains(tipo == null ? "" : tipo)
+                || etapa == null || etapa.length() > 80) {
+            throw invalido("Evento de navegacao invalido");
+        }
+        Sessao s = sessao(token);
+        String atual = String.valueOf(estado(token).get("proxima"));
+        boolean incentivo = Set.of("incentivo:sexo_calculo", "incentivo:refeicoes_dia", "incentivo:altura").contains(etapa)
+                && etapa.equals("incentivo:" + atual);
+        boolean respondida = Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT COUNT(*) > 0 FROM quiz_resposta r JOIN quiz_pergunta p ON p.id = r.quiz_pergunta_id
+                WHERE r.quiz_sessao_id = ? AND p.codigo = ?
+                """, Boolean.class, s.id(), etapa));
+        boolean oferta = "oferta".equals(etapa) && "concluida".equals(s.estado());
+        if (!etapa.equals(atual) && !incentivo && !respondida && !oferta) {
+            throw invalido("Etapa de navegacao invalida para esta sessao");
+        }
+        Timestamp agora = Timestamp.from(relogio.instant());
+        jdbc.update("""
+                INSERT INTO quiz_navegacao (quiz_sessao_id, etapa, exibida, visualizada_em, ultima_em, cliques)
+                VALUES (?, ?, TRUE, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE exibida = TRUE,
+                  ultima_em = IF(respondida_em IS NULL, VALUES(ultima_em), ultima_em),
+                  cliques = LEAST(cliques + VALUES(cliques), 1000)
+                """, s.id(), etapa, agora, agora, "clique".equals(tipo) ? 1 : 0);
+        jdbc.update("UPDATE quiz_sessao SET atualizado_em = ? WHERE id = ?", agora, s.id());
+    }
+
+    private void registrarRespostaNavegacao(long sessaoId, String etapa) {
+        Timestamp agora = Timestamp.from(relogio.instant());
+        jdbc.update("""
+                INSERT INTO quiz_navegacao (quiz_sessao_id, etapa, visualizada_em, ultima_em, respondida_em)
+                VALUES (?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE ultima_em = VALUES(ultima_em),
+                  respondida_em = COALESCE(respondida_em, VALUES(respondida_em))
+                """, sessaoId, etapa, agora, agora, agora);
+    }
+
+    // Janela móvel das sessões retidas. Abandono é uma inferência reversível por inatividade.
+    @Transactional(readOnly = true)
+    public Map<String, Object> navegacao() {
+        Timestamp desde = Timestamp.from(relogio.instant().minus(Duration.ofDays(7)));
+        Timestamp inativa = Timestamp.from(relogio.instant().minus(Duration.ofMinutes(30)));
+        List<Map<String, Object>> sessoes = jdbc.queryForList("""
+                SELECT s.id, s.estado, s.atualizado_em,
+                  (SELECT n.etapa FROM quiz_navegacao n WHERE n.quiz_sessao_id = s.id
+                   ORDER BY n.ultima_em DESC, n.etapa DESC LIMIT 1) AS ultima_etapa
+                FROM quiz_sessao s WHERE s.criado_em >= ?
+                  AND EXISTS (SELECT 1 FROM quiz_navegacao n WHERE n.quiz_sessao_id = s.id)
+                """, desde);
+        Map<String, Long> paradas = new LinkedHashMap<>();
+        long concluidas = 0, abandonadas = 0, ativas = 0, encerradas = 0;
+        for (Map<String, Object> s : sessoes) {
+            String estado = String.valueOf(s.get("estado"));
+            if ("concluida".equals(estado)) concluidas++;
+            else if (!"em_andamento".equals(estado)) encerradas++;
+            else if (!((Timestamp) s.get("atualizado_em")).after(inativa)) {
+                abandonadas++;
+                paradas.merge(String.valueOf(s.get("ultima_etapa")), 1L, Long::sum);
+            } else ativas++;
+        }
+        Map<String, String> nomes = new LinkedHashMap<>();
+        nomes.put("inicio", "Início do quiz");
+        for (Pergunta p : estrutura().perguntas()) {
+            if (Set.of("sexo_calculo", "refeicoes_dia", "altura").contains(p.codigo()))
+                nomes.put("incentivo:" + p.codigo(), "Transição: " + p.bloco());
+            nomes.put(p.codigo(), p.texto());
+        }
+        nomes.put("consentimento_saude", "Consentimento de saúde");
+        nomes.put("email", "Informar e-mail");
+        nomes.put("oferta", "Oferta após concluir");
+        List<Map<String, Object>> etapas = jdbc.queryForList("""
+                SELECT n.etapa, SUM(n.exibida) AS visualizacoes, SUM(n.cliques > 0) AS com_clique,
+                  SUM(n.respondida_em IS NOT NULL) AS respostas,
+                  AVG(CASE WHEN n.exibida AND n.respondida_em > n.visualizada_em
+                    THEN TIMESTAMPDIFF(SECOND, n.visualizada_em, n.respondida_em) END) AS segundos_medios
+                FROM quiz_navegacao n JOIN quiz_sessao s ON s.id = n.quiz_sessao_id
+                WHERE s.criado_em >= ? GROUP BY n.etapa
+                """, desde);
+        Map<String, Map<String, Object>> porEtapa = new LinkedHashMap<>();
+        for (Map<String, Object> e : etapas) porEtapa.put(String.valueOf(e.get("etapa")), e);
+        List<Map<String, Object>> linhas = new ArrayList<>();
+        // Inclui códigos de versões antigas sem misturá-los com as perguntas novas.
+        for (String codigo : porEtapa.keySet()) nomes.putIfAbsent(codigo, "Etapa anterior: " + codigo);
+        nomes.forEach((codigo, descricao) -> {
+            Map<String, Object> linha = new LinkedHashMap<>();
+            linha.putAll(porEtapa.getOrDefault(codigo, Map.of("visualizacoes", 0, "com_clique", 0, "respostas", 0)));
+            linha.put("etapa", codigo);
+            linha.put("descricao", descricao);
+            linha.put("abandonos", paradas.getOrDefault(codigo, 0L));
+            linhas.add(linha);
+        });
+        return Map.of("iniciadas", sessoes.size(), "concluidas", concluidas, "abandonadas", abandonadas,
+                "ativas", ativas, "encerradas", encerradas, "inatividadeMinutos", 30, "etapas", linhas);
+    }
 
     // ---------- validação reutilizada pela edição do perfil (CHG-027) ----------
 

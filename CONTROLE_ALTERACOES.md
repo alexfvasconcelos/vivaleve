@@ -510,3 +510,30 @@ Não reabrir decisões por preferência ou melhoria hipotética. Reabrir somente
   - **Baixar meus dados** (`GET /app/me/dados`): JSON com conta, perfil, medições, diário, planos, assinaturas e consentimentos.
   - **Excluir minha conta** (`POST /app/me/excluir-conta`): exige a senha e que a assinatura já esteja cancelada. Apaga perfil, registros, planos e tokens, encerra as sessões e anonimiza a conta. Ficam a assinatura e os pagamentos (obrigação fiscal, sem nome e e-mail) e os consentimentos (prova).
 - **Testes.** `mvnw test`: 53 ok. `testar_lgpd.py`: 12 de 12 ok.
+
+## CHG-046 — Implantação no Plesk e conexão ao banco existente
+
+- Data: 2026-12-27. Instalação remota autorizada pelo usuário nesta sessão.
+- App em `https://vivaleve.systemmachine.com.br/`; painel em `/equipe/`; convites em `/convite`. Apache do Plesk encaminha `/app/`, `/painel/` e `/webhooks/` à API em `127.0.0.1:8091`. Configuração anterior do domínio preservada em `/root/vivaleve-instalacao/antes-instalacao/`.
+- Serviço `vivaleve-api` habilitado no systemd, Java 21, perfil `hml`, Asaas sandbox, 2FA obrigatório. Envio de e-mail e plano nutricional automático continuam desabilitados conforme as restrições do pacote.
+- Banco confirmado pelo usuário: `plataforma_fitness`, MariaDB local na porta 3306. Backup anterior à conexão; 14 migrações com checksums iguais ao pacote. Chave local validada nos 17 perfis cifrados, sem exposição de conteúdo. Preservados 22 usuários e 17 perfis.
+- Sessões novas em `VIVALEVE_SESSION` e `VIVALEVE_SESSION_ATTRIBUTES`, preservando as tabelas de sessão existentes em minúsculas. Credenciais em `/etc/vivaleve/vivaleve.env`, acesso restrito. Pacote com segredos movido para `/root/vivaleve-instalacao/`.
+- Backup diário às 03:30 no horário do servidor, script `/opt/vivaleve/backup.sh`, banco `plataforma_fitness`. Backup executado; restauração ainda não testada. O banco separado `vivaleve`, criado antes da indicação do banco correto, permanece sem uso pela aplicação.
+- Corrigido o modelo de criação de banco: permissão `CREATE TEMPORARY TABLES` exigida pelas migrações V3, V8, V11 e V12.
+- Verificação remota: saúde da API `UP`, sem reinicializações após a troca; app, painel, assets, CSRF app/painel e quiz atual com HTTP 200; cookies independentes `__Host-VivaApp` e `__Host-VivaPainel` com Secure; actuator externo bloqueado (403); site principal com HTTP 200. Login de usuário e checkout completo não testados nesta instalação.
+
+## CHG-047 — Cores e contraste do quiz
+
+- Data: 2026-12-27. Atualização local e publicação autorizadas pelo usuário.
+- Quiz com fundo menta/pêssego, marca e ações em verde esmeralda, cartões com borda verde, indicadores de seleção e estado marcado explícito (`aria-pressed`). Progresso com semântica acessível, foco visível e respeito à preferência por movimento reduzido. Estilos limitados ao quiz, sem alterar a paleta das áreas de login e assinante.
+- Build `corepack pnpm --filter @vivaleve/app build` aprovado; `git diff --check` aprovado. Contrastes calculados: botão branco/esmeralda 5,48:1; texto dos cartões acima de 10:1; link Entrar 7,68:1. Inspeção visual em navegador não realizada neste ambiente.
+- Publicado apenas o frontend em `vivaleve.systemmachine.com.br`; backup anterior em `/root/vivaleve-instalacao/antes-instalacao/visual-quiz-20261227-213925.tar.gz`. Assets públicos conferidos byte a byte com os arquivos publicados; site, painel, quiz e CSRF dos dois contextos com HTTP 200, API ativa.
+
+## CHG-048 — Navegação e possíveis abandonos do quiz sem e-mail
+
+- Data: 2026-12-28. Implementação local e publicação remota solicitadas pelo usuário.
+- Eventos de exibição/clique por etapa, deduplicados por sessão. Resposta confirmada no backend; não armazena opção, conteúdo digitado, IP ou e-mail nos eventos. Identificação técnica usa a sessão já existente. Cliques não impedem responder se o evento de medição falhar.
+- V15 cria `quiz_navegacao`, exclusão em cascata com a sessão. Relatório agregado das sessões retidas iniciadas nos últimos 7 dias; sem reconstrução de visualizações antigas. Possível abandono após 30 minutos sem atividade, retirado quando o visitante retorna. Perguntas condicionais não são tratadas como perdas lineares.
+- Painel da equipe, após login/2FA: seção “Onde os visitantes param no quiz”, com iniciadas, concluídas, ativas, encerradas, possíveis abandonos e taxa de conclusão. Por etapa: viram, clicaram, responderam, pararam e tempo médio observado até responder. Sem lista de pessoas ou respostas.
+- Verificação: 55 testes JUnit aprovados, builds dos dois frontends aprovados, consulta do relatório executada no MariaDB local. Testes reais local/remoto: duas exibições geram uma linha, clique registrado sem e-mail, resposta marcada, etapa inválida rejeitada localmente, relatório sem login com 403; sessões sintéticas removidas após a verificação. Não foi executado login real de equipe nesta implantação.
+- API local reiniciada e V15 aplicada no banco local `vivaleve`; backup antes da migração na pasta temporária `vivaleve-navegacao`. Em produção de hospedagem, perfil segue `hml`, banco `plataforma_fitness`, backup completo em `/root/vivaleve-instalacao/navegacao-20261228-102835/`. V15 aplicada com sucesso, permissões de DDL concedidas somente durante a migração e revogadas depois. Site/painel/assets com HTTP 200, API ativa sem reinicializações; 22 usuários e 17 perfis preservados.

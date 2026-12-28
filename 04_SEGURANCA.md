@@ -90,6 +90,7 @@ Spring Session JDBC (tabelas `SPRING_SESSION` no MariaDB) é a fonte do estado d
 - Termos de Uso, Aviso de Privacidade e consentimento não são conceitos intercambiáveis.
 - Consentimento anônimo pode ser vinculado posteriormente sem alterar o evento original.
 - Base legal, textos e retenção precisam de validação jurídica antes da produção.
+- CHG-048: navegação técnica do quiz vinculada somente à sessão existente, sem rastreamento entre sites ou novos identificadores de pessoa. Eventos aceitam apenas etapa validada e tipo (`visualizacao` ou `clique`); respostas confirmadas são marcadas no backend. Nenhum conteúdo de resposta, contato ou IP é copiado para `quiz_navegacao`. Retenção acompanha a exclusão da sessão. Relatório exclusivamente agregado em `/painel/quiz/navegacao`, protegido pela autenticação e 2FA da equipe, sem IDs individuais no retorno. Endpoint público de evento exige cookie de quiz válido, CSRF e limite de requisições.
 
 ## 9. Menores
 

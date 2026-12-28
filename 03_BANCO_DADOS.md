@@ -199,4 +199,10 @@ erDiagram
 
 Não criar agora tabelas de quiz, pagamentos, Asaas, alimentos, motor nutricional, plano alimentar ou acompanhamento apenas porque aparecem no mapa futuro. Cada domínio será modelado na sua etapa, após especificação e aprovação.
 
+## Navegação do quiz — CHG-048, 28/12/2026
+
+Migração `V15__quiz_navegacao.sql`, autorizada nesta etapa: tabela `quiz_navegacao`, chave primária `(quiz_sessao_id, etapa)`, FK para `quiz_sessao` com `ON DELETE CASCADE`. Campos: `exibida`, `visualizada_em`, `ultima_em`, `respondida_em` e contador limitado de cliques. Não guarda e-mail, IP, opção escolhida ou texto digitado. `exibida` distingue exibição confirmada pelo frontend de resposta recebida sem evento de exibição, inclusive altura/peso na mesma tela. A exclusão ou expiração da sessão apaga sua navegação.
+
+O relatório agregado usa sessões retidas iniciadas nos últimos 7 dias e estima abandono após 30 minutos sem atividade. O retorno do navegador retira a classificação; sessões concluídas ou encerradas não contam como abandono. A medição não reconstrói visualizações anteriores à implantação nem combina sua janela com os contadores históricos `quiz_contador`.
+
 Não coletar CPF na etapa de identidade sem requisito confirmado. Dados reais não devem ser usados em testes.
